@@ -1456,15 +1456,15 @@ function App(props){
           h('span',{className:'nb-ic'},ic(NAV_ICON[t[0]]||'receipt')),h('span',{className:'nb-tx'},t[1]));
       })),
       h('div',{className:'hdr-side'},
-        h('span',{title:dbOk===null?'Connecting…':dbOk?'DB Connected':'DB Error',
-          style:{width:8,height:8,borderRadius:'50%',flexShrink:0,
-            background:dbOk===null?'#d1d5db':dbOk?'#22c55e':'#ef4444',
-            boxShadow:dbOk?'0 0 4px #22c55e':'none'}}),
-        h('span',{style:{fontSize:12,color:'var(--text-2)',whiteSpace:'nowrap'}},'Hi ',h('strong',{translate:'no'},displayName)),
-        h('span',{className:admin?'badge-admin':'badge-user'},admin?'Admin':'Staff'),
-        h(TranslateToggle,null),
-        h(ThemeToggle,null),
-        h('button',{className:'btn xs btn-r',onClick:logout},btn('power','Sign Out'))
+        h('div',{className:'acct'},
+          h('span',{className:'acct-dot',title:dbOk===null?'Connecting…':dbOk?'DB Connected':'DB Error',
+            style:{background:dbOk===null?'#d1d5db':dbOk?'#22c55e':'#ef4444'}}),
+          h('span',{className:'acct-name'},h('strong',{translate:'no'},displayName)),
+          h('span',{className:admin?'badge-admin':'badge-user'},admin?'Admin':'Staff')),
+        h('div',{className:'side-tools'},
+          h('span',{className:'side-tool'},h(TranslateToggle,null),h('span',{className:'side-lbl'},'Language')),
+          h('span',{className:'side-tool'},h(ThemeToggle,null),h('span',{className:'side-lbl'},'Theme'))),
+        h('button',{className:'btn xs btn-r side-signout',onClick:logout},btn('power','Sign Out'))
       )
     ),
     h('div',{className:'body'},
