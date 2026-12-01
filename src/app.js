@@ -337,14 +337,12 @@ function AppearanceModal(props){
   var _t=useState(getThemePref());var theme=_t[0];var setTheme=_t[1];
   var _a=useState(getAccent());var accent=_a[0];var setAccent=_a[1];
   var _h=useState(getCustomHex());var customHex=_h[0];var setCustomHex=_h[1];
-  var _g=useState(getGrad());var grad=_g[0];var setGrad=_g[1];
   function pickTheme(nx){
     try{if(nx==='system')localStorage.removeItem('gh-theme');else localStorage.setItem('gh-theme',nx);}catch(e){}
     applyTheme(nx==='system'?osTheme():nx);setTheme(nx);
   }
   function pickAccent(k){try{localStorage.setItem('gv-accent',k);}catch(e){}applyAccent(k);setAccent(k);}
   function pickCustom(hx){try{localStorage.setItem('gv-accent-hex',hx);localStorage.setItem('gv-accent','custom');}catch(e){}setCustomHex(hx);applyAccent('custom');setAccent('custom');}
-  function pickGrad(k){try{localStorage.setItem('gv-grad',k);}catch(e){}applyGrad(k);setGrad(k);}
   function accCard(key,name,hex){
     return h('button',{key:key,className:'acc-card'+(accent===key?' on':''),onClick:function(){key==='custom'?pickAccent('custom'):pickAccent(key);}},
       h('span',{className:'acc-pie',style:{background:pieCss(hex)}}, accent===key?h('span',{className:'acc-ck'},ic('check',13)):null),
@@ -368,19 +366,15 @@ function AppearanceModal(props){
           return h('button',{key:o[0],className:'seg-b'+(theme===o[0]?' on':''),onClick:function(){pickTheme(o[0]);}},t(o[1]));
         })),
         h('div',{className:'addbx-lbl',style:{marginTop:16}},t('Colour scheme')),
-        h('div',{className:'acc-grid'},
-          ACCENTS.map(function(a){return accCard(a.k,a.n,a.p);})
-            .concat([accCard('custom','Custom',customHex)])),
-        accent==='custom'&&h('div',null,
-          h('div',{className:'muted',style:{fontSize:11,margin:'4px 0 8px'}},t('Tap a colour to build the scheme.')),
-          h('div',{className:'mat-grid'},MATERIAL.map(function(hx){
-            return h('button',{key:hx,className:'mat'+(customHex===hx?' on':''),style:{background:hx},title:hx,
-              onClick:function(){pickCustom(hx);}}, customHex===hx?ic('check',13):null);
-          }))),
-        h('div',{className:'addbx-lbl',style:{marginTop:16}},t('Button style')),
-        h('div',{className:'grads'},GRADS.map(function(g){
-          return h('button',{key:g.k||'solid',className:'grad'+(grad===g.k?' on':''),
-            style:{background:g.css||'var(--primary)'},onClick:function(){pickGrad(g.k);}},g.n);
+        h('div',{className:'acc-grid'},ACCENTS.map(function(a){return accCard(a.k,a.n,a.p);})),
+        // Custom colour — the full Material grid, always visible. Tapping a swatch
+        // builds the whole scheme from it.
+        h('div',{className:'addbx-lbl',style:{marginTop:16}},t('Custom colour')),
+        h('div',{className:'muted',style:{fontSize:11,margin:'0 0 8px'}},t('Tap a colour to build the scheme.')),
+        h('div',{className:'mat-grid'},MATERIAL.map(function(hx){
+          var on=accent==='custom'&&customHex===hx;
+          return h('button',{key:hx,className:'mat'+(on?' on':''),style:{background:hx},title:hx,
+            onClick:function(){pickCustom(hx);}}, on?ic('check',13):null);
         }))
       )
     )
@@ -400,7 +394,7 @@ var MR={
   'Orders':'ऑर्डर','History':'इतिहास','Menu':'मेनू','Cust':'ग्राहक','Customers':'ग्राहक','Manager':'व्यवस्थापक','Config':'सेटिंग्ज',
   // Account / appearance
   'Language':'भाषा','Theme':'थीम','Colours':'रंग','Appearance':'स्वरूप','Admin':'अ‍ॅडमिन','Staff':'कर्मचारी',
-  'Light':'उजळ','Dark':'गडद','System':'सिस्टम','Accent colour':'ठळक रंग','Colour scheme':'रंगसंगती','Button style':'बटण शैली','Custom':'स्वतःची','Tap a colour to build the scheme.':'रंग दाबा, त्यावरून रंगसंगती तयार होते.','Primary button':'मुख्य बटण','Accent':'ठळक','Sign Out':'साइन आउट',
+  'Light':'उजळ','Dark':'गडद','System':'सिस्टम','Accent colour':'ठळक रंग','Colour scheme':'रंगसंगती','Custom colour':'स्वतःची रंगसंगती','Custom':'स्वतःची','Tap a colour to build the scheme.':'रंग दाबा, त्यावरून रंगसंगती तयार होते.','Primary button':'मुख्य बटण','Accent':'ठळक','Sign Out':'साइन आउट',
   // Login
   'Mobile number':'मोबाइल नंबर','Password':'पासवर्ड','Your password':'तुमचा पासवर्ड','Sign in':'साइन इन','Signing in…':'साइन इन करत आहे…',
   'Use email instead':'त्याऐवजी ईमेल वापरा','Use mobile number instead':'त्याऐवजी मोबाइल नंबर वापरा','Forgot password?':'पासवर्ड विसरलात?',
