@@ -247,6 +247,78 @@ function applyTheme(t){
 }
 applyTheme(getTheme()); // run at import time to avoid a flash of the wrong theme
 
+// ── Accent & gradient (user-pickable brand colour) ──────────────────────────
+// Material swatches. Each sets the primary accent + its two button shades; tints
+// and the focus ring are derived from the rgb so they always match the hue.
+// The Gavthan palette — the same token colours the web + Android (Capacitor
+// WebView) app ships with: terracotta brand (light), indigo accent (dark), and
+// the semantic green / crimson / amber / blue.
+// Named accent themes (each a single base colour; button shades, tints, ring and
+// the preview "pie" are all derived from it). Beyond these, "Custom" opens a full
+// Material colour grid to pick any hue.
+var ACCENTS=[
+  {k:'terracotta',n:'Terracotta',p:'#b45309'},
+  {k:'indigo',n:'Indigo',p:'#6366f1'},
+  {k:'forest',n:'Forest',p:'#15803d'},
+  {k:'ocean',n:'Ocean',p:'#0891b2'},
+  {k:'plum',n:'Plum',p:'#9333ea'},
+  {k:'rose',n:'Rose',p:'#e11d48'},
+  {k:'crimson',n:'Crimson',p:'#b91c1c'},
+  {k:'amber',n:'Amber',p:'#d97706'},
+  {k:'lime',n:'Lime',p:'#65a30d'},
+  {k:'teal',n:'Teal',p:'#0d9488'},
+  {k:'blue',n:'Blue',p:'#2563eb'},
+  {k:'slate',n:'Slate',p:'#475569'}
+];
+// Full Material grid for the Custom picker (rows of 8).
+var MATERIAL=[
+  '#ef4444','#dc2626','#b91c1c','#f43f5e','#e11d48','#be123c','#ec4899','#db2777',
+  '#d946ef','#c026d3','#a21caf','#a855f7','#9333ea','#7e22ce','#8b5cf6','#7c3aed',
+  '#6366f1','#4f46e5','#4338ca','#3b82f6','#2563eb','#1d4ed8','#1e40af','#60a5fa',
+  '#38bdf8','#0ea5e9','#0284c7','#22d3ee','#06b6d4','#0891b2','#2dd4bf','#0d9488',
+  '#14b8a6','#10b981','#059669','#22c55e','#16a34a','#15803d','#4ade80','#65a30d',
+  '#84cc16','#a3e635','#eab308','#ca8a04','#facc15','#f59e0b','#d97706','#b45309',
+  '#fb923c','#f97316','#ea580c','#92400e','#78716c','#57534e','#64748b','#334155'
+];
+// Gradient presets for the primary action. '' = solid (just the accent).
+var GRADS=[
+  {k:'',n:'Solid',css:''},
+  {k:'sunset',n:'Sunset',css:'linear-gradient(135deg,#f59e0b,#ef4444)'},
+  {k:'ocean',n:'Ocean',css:'linear-gradient(135deg,#0ea5e9,#6366f1)'},
+  {k:'forest',n:'Forest',css:'linear-gradient(135deg,#34d399,#059669)'},
+  {k:'berry',n:'Berry',css:'linear-gradient(135deg,#ec4899,#8b5cf6)'},
+  {k:'mango',n:'Mango',css:'linear-gradient(135deg,#fbbf24,#f97316)'},
+  {k:'dusk',n:'Dusk',css:'linear-gradient(135deg,#6366f1,#ec4899)'}
+];
+function hexRgb(h){h=(h||'').replace('#','');if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];return [parseInt(h.slice(0,2),16)||0,parseInt(h.slice(2,4),16)||0,parseInt(h.slice(4,6),16)||0];}
+function rgbStr(h){var c=hexRgb(h);return c[0]+','+c[1]+','+c[2];}
+function darken(h,f){var c=hexRgb(h);return '#'+c.map(function(x){var v=Math.max(0,Math.round(x*(1-f)));return ('0'+v.toString(16)).slice(-2);}).join('');}
+// Four-tone "pie" preview, like a theme swatch.
+function pieCss(p){var r=rgbStr(p);return 'conic-gradient('+darken(p,.3)+' 0 25%,'+p+' 25% 50%,rgba('+r+',.5) 50% 75%,rgba('+r+',.22) 75% 100%)';}
+function findAccent(k){for(var i=0;i<ACCENTS.length;i++)if(ACCENTS[i].k===k)return ACCENTS[i];return ACCENTS[0];}
+function findGrad(k){for(var i=0;i<GRADS.length;i++)if(GRADS[i].k===k)return GRADS[i];return GRADS[0];}
+function getAccent(){try{return localStorage.getItem('gv-accent')||'terracotta';}catch(e){return 'terracotta';}}
+function getCustomHex(){try{return (localStorage.getItem('gv-accent-hex')||'#2563eb').toLowerCase();}catch(e){return '#2563eb';}}
+function getGrad(){try{return localStorage.getItem('gv-grad')||'';}catch(e){return '';}}
+function accentHex(k){return k==='custom'?getCustomHex():findAccent(k).p;}
+function applyAccent(k){
+  var p=accentHex(k),rgb=rgbStr(p),s=document.documentElement.style;
+  s.setProperty('--primary',p);s.setProperty('--primary-600',darken(p,.12));s.setProperty('--primary-700',darken(p,.24));
+  s.setProperty('--primary-rgb',rgb);
+  s.setProperty('--primary-tint','rgba('+rgb+',.12)');
+  s.setProperty('--primary-tint-2','rgba('+rgb+',.24)');
+  s.setProperty('--ring','0 0 0 3px rgba('+rgb+',.28)');
+}
+function applyGrad(k){
+  var g=findGrad(k),s=document.documentElement.style;
+  if(g.css)s.setProperty('--accent-grad',g.css);else s.removeProperty('--accent-grad');
+}
+applyAccent(getAccent());applyGrad(getGrad()); // at import, before first paint
+
+// Theme preference: light | dark | system (system follows the OS, stored as "no key").
+function getThemePref(){try{var v=localStorage.getItem('gh-theme');if(v==='dark'||v==='light')return v;}catch(e){}return 'system';}
+function osTheme(){return (window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}
+
 function ThemeToggle(){
   var _t=useState(getTheme());var t=_t[0];var setT=_t[1];
   function flip(){
@@ -258,70 +330,105 @@ function ThemeToggle(){
     'aria-label':'Toggle theme',onClick:flip},t==='dark'?'☀':'☾');
 }
 
-// ── Google Translate → Marathi ─────────────────────
-// Lazily loads Google's website-translate widget (hidden) on first tap, then
-// drives its hidden <select> to switch the page en↔mr in place — no visible
-// "Select Language" gadget, just the icon in the header.
-var _gtReady=null;
-// Drive translation via the googtrans cookie (all domain scopes). lang='' clears it.
-// The toggle sets this + reloads so GT applies it on a clean mount — deterministic,
-// single click, whole page, no half-translated flakiness from in-place gtSetLang.
-function gtSetCookie(lang){
-  try{['',';domain='+location.hostname,';domain=.'+location.hostname].forEach(function(d){
-    document.cookie=lang?('googtrans=/en/'+lang+';path=/'+d):('googtrans=;path=/;expires=Thu, 01 Jan 1970 00:00:00 GMT'+d);
-  });}catch(e){}
-}
-// True when the page is currently translated to Marathi (googtrans cookie).
-function gtIsMarathi(){try{return /googtrans=[^;]*\/mr/.test(document.cookie);}catch(e){return false;}}
-// Brand wordmark: exact Marathi spelling when translated, else English. translate="no"
-// so Google doesn't mis-transliterate it ("Gavthan" -> wrong Devanagari).
-function brandMark(){return gtIsMarathi()?'गावठाण':'Gavthan';}
-function ensureGoogleTranslate(){
-  if(_gtReady)return _gtReady;
-  // Guard React against the classic removeChild/insertBefore DOMException that
-  // Google Translate causes by rewriting text nodes React still owns.
-  try{
-    if(!window.__gtNodePatch&&typeof Node==='function'&&Node.prototype){
-      window.__gtNodePatch=true;
-      var rm=Node.prototype.removeChild;
-      Node.prototype.removeChild=function(c){if(c&&c.parentNode!==this){return c;}return rm.apply(this,arguments);};
-      var ib=Node.prototype.insertBefore;
-      Node.prototype.insertBefore=function(n,r){if(r&&r.parentNode!==this){return n;}return ib.apply(this,arguments);};
-    }
-  }catch(e){}
-  _gtReady=new Promise(function(resolve){
-    var cont=document.getElementById('google_translate_element');
-    if(!cont){cont=document.createElement('div');cont.id='google_translate_element';document.body.appendChild(cont);}
-    window.googleTranslateElementInit=function(){
-      try{new window.google.translate.TranslateElement({pageLanguage:'en',includedLanguages:'en,mr',autoDisplay:false},'google_translate_element');}catch(e){}
-    };
-    var s=document.createElement('script');
-    s.src='https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
-    s.onerror=function(){resolve(false);};
-    document.body.appendChild(s);
-    var tries=0;
-    var iv=setInterval(function(){
-      if(document.querySelector('.goog-te-combo')){clearInterval(iv);setTimeout(function(){resolve(true);},200);} // let GT bind its change handler
-      else if(++tries>60){clearInterval(iv);resolve(false);} // ~12s timeout
-    },200);
-  });
-  return _gtReady;
-}
-function TranslateToggle(){
-  // Initial state follows a persisted googtrans cookie (Marathi survives reloads).
-  var _on=useState(function(){try{return /googtrans=[^;]*\/mr/.test(document.cookie);}catch(e){return false;}});var on=_on[0];var setOn=_on[1];
-  // Apply any persisted googtrans cookie on load (widget reads it and translates).
-  useEffect(function(){ensureGoogleTranslate();},[]);
-  // True toggle: flip the cookie and reload. GT applies it cleanly on the fresh
-  // mount, so one click reliably switches the WHOLE page en<->mr — no in-place
-  // gtSetLang that GT ignores on first change or React reverts on re-render.
-  function toggle(){
-    gtSetCookie(on?'':'mr');
-    location.reload();
+// Appearance picker — theme (light/dark/system) + accent theme (pie cards, or a
+// Custom material grid) + primary-button style. Per-device (localStorage), applied
+// instantly to the CSS custom properties.
+function AppearanceModal(props){
+  var _t=useState(getThemePref());var theme=_t[0];var setTheme=_t[1];
+  var _a=useState(getAccent());var accent=_a[0];var setAccent=_a[1];
+  var _h=useState(getCustomHex());var customHex=_h[0];var setCustomHex=_h[1];
+  function pickTheme(nx){
+    try{if(nx==='system')localStorage.removeItem('gh-theme');else localStorage.setItem('gh-theme',nx);}catch(e){}
+    applyTheme(nx==='system'?osTheme():nx);setTheme(nx);
   }
+  function pickAccent(k){try{localStorage.setItem('gv-accent',k);}catch(e){}applyAccent(k);setAccent(k);}
+  function pickCustom(hx){try{localStorage.setItem('gv-accent-hex',hx);localStorage.setItem('gv-accent','custom');}catch(e){}setCustomHex(hx);applyAccent('custom');setAccent('custom');}
+  function accCard(key,name,hex){
+    return h('button',{key:key,className:'acc-card'+(accent===key?' on':''),onClick:function(){key==='custom'?pickAccent('custom'):pickAccent(key);}},
+      h('span',{className:'acc-pie',style:{background:pieCss(hex)}}, accent===key?h('span',{className:'acc-ck'},ic('check',13)):null),
+      h('span',{className:'acc-nm'},t(name)));
+  }
+  return h('div',{className:'ovl',onClick:props.onClose},
+    h('div',{className:'modal',style:{maxWidth:460},onClick:function(e){e.stopPropagation();}},
+      h('div',{className:'mhdr'},
+        h('span',{style:{fontWeight:600,fontSize:14,fontFamily:'var(--font-display)'}},t('Appearance')),
+        h('button',{className:'btn xs',onClick:props.onClose},ic('x'))),
+      h('div',{className:'mbody'},
+        // Live preview
+        h('div',{className:'appear-prev'},
+          h('div',{className:'appear-prev-l'},t("Today's Sales")),
+          h('div',{className:'appear-prev-v'},'₹18,450'),
+          h('div',{style:{display:'flex',gap:8,marginTop:10}},
+            h('button',{className:'btn btn-a xs'},btn('plus','New order')),
+            h('button',{className:'btn xs'},btn('printer','KOT')))),
+        h('div',{className:'addbx-lbl',style:{marginTop:16}},t('Theme')),
+        h('div',{className:'seg'},[['light','Light'],['dark','Dark'],['system','System']].map(function(o){
+          return h('button',{key:o[0],className:'seg-b'+(theme===o[0]?' on':''),onClick:function(){pickTheme(o[0]);}},t(o[1]));
+        })),
+        h('div',{className:'addbx-lbl',style:{marginTop:16}},t('Colour scheme')),
+        h('div',{className:'acc-grid'},ACCENTS.map(function(a){return accCard(a.k,a.n,a.p);})),
+        // Custom colour — the full Material grid, always visible. Tapping a swatch
+        // builds the whole scheme from it.
+        h('div',{className:'addbx-lbl',style:{marginTop:16}},t('Custom colour')),
+        h('div',{className:'muted',style:{fontSize:11,margin:'0 0 8px'}},t('Tap a colour to build the scheme.')),
+        h('div',{className:'mat-grid'},MATERIAL.map(function(hx){
+          var on=accent==='custom'&&customHex===hx;
+          return h('button',{key:hx,className:'mat'+(on?' on':''),style:{background:hx},title:hx,
+            onClick:function(){pickCustom(hx);}}, on?ic('check',13):null);
+        }))
+      )
+    )
+  );
+}
+
+// ── Language (in-app Marathi dictionary) ───────────
+// A real i18n layer that renders the UI chrome in Marathi from React itself —
+// reliable, no flicker, no external script. (Google Translate mutated the DOM and
+// React reverted it on every re-render, so only React-rendered text survived.)
+// Only interface strings are translated; customer names, menu items and amounts
+// stay in the original script (they're data, keyed/tagged translate="no").
+function getLang(){try{var l=localStorage.getItem('gv-lang');if(l==='mr'||l==='en')return l;}catch(e){}return 'en';}
+var I18N_LANG=getLang();
+var MR={
+  // Nav
+  'Orders':'ऑर्डर','History':'इतिहास','Menu':'मेनू','Cust':'ग्राहक','Customers':'ग्राहक','Manager':'व्यवस्थापक','Config':'सेटिंग्ज',
+  // Account / appearance
+  'Language':'भाषा','Theme':'थीम','Colours':'रंग','Appearance':'स्वरूप','Admin':'अ‍ॅडमिन','Staff':'कर्मचारी',
+  'Light':'उजळ','Dark':'गडद','System':'सिस्टम','Accent colour':'ठळक रंग','Colour scheme':'रंगसंगती','Custom colour':'स्वतःची रंगसंगती','Custom':'स्वतःची','Tap a colour to build the scheme.':'रंग दाबा, त्यावरून रंगसंगती तयार होते.','Primary button':'मुख्य बटण','Accent':'ठळक','Sign Out':'साइन आउट',
+  // Login
+  'Mobile number':'मोबाइल नंबर','Password':'पासवर्ड','Your password':'तुमचा पासवर्ड','Sign in':'साइन इन','Signing in…':'साइन इन करत आहे…',
+  'Use email instead':'त्याऐवजी ईमेल वापरा','Use mobile number instead':'त्याऐवजी मोबाइल नंबर वापरा','Forgot password?':'पासवर्ड विसरलात?',
+  'Restaurant billing · staff sign in':'रेस्टॉरंट बिलिंग · कर्मचारी साइन इन','No account? Ask your admin to add you.':'खाते नाही? तुमच्या अ‍ॅडमिनला तुम्हाला जोडायला सांगा.','Email':'ईमेल',
+  'Account temporarily locked':'खाते तात्पुरते लॉक केले','Too many attempts':'खूप प्रयत्न झाले','Use a different account':'वेगळे खाते वापरा','Back to sign in':'साइन इन कडे परत',
+  // Orders / order panel
+  'New order':'नवीन ऑर्डर','Add items':'आयटम जोडा','Current order':'सध्याची ऑर्डर','Search menu…':'मेनू शोधा…',
+  'Search customer / room…':'ग्राहक / रूम शोधा…','No active customers. Tap New order to add.':'सक्रिय ग्राहक नाहीत. जोडण्यासाठी नवीन ऑर्डर दाबा.','No items.':'आयटम नाहीत.',
+  'Bill':'बिल','Settle':'सेटल करा','Print':'प्रिंट करा','Thermal':'थर्मल','WhatsApp':'व्हॉट्सअ‍ॅप','SMS':'एसएमएस',
+  'Kitchen Order (KOT)':'किचन ऑर्डर (केओटी)','Cancel':'रद्द करा','Save Changes':'बदल सेव्ह करा','Save':'सेव्ह करा','Edit':'संपादन','Rename':'नाव बदला','Delete':'हटवा','Del':'हटवा',
+  'Discount':'सवलत','Adjustment':'समायोजन','Reason':'कारण','Subtotal':'उपबेरीज','Total':'एकूण','TOTAL':'एकूण','Items':'आयटम','Qty':'संख्या','Rate':'दर','Amt':'रक्कम',
+  // History
+  'Billing History':'बिलिंग इतिहास','By Date':'तारखेनुसार','By Month':'महिन्यानुसार','By Year':'वर्षानुसार','Export Excel':'एक्सेल एक्सपोर्ट','Clear':'साफ करा',
+  'Prev':'मागील','Next':'पुढील','Today\'s Orders — Mine':'आजच्या ऑर्डर — माझ्या','My Revenue Today':'आजचे माझे उत्पन्न','My Bills Today':'आजची माझी बिले','Date':'तारीख',
+  // Manager
+  'This Month':'हा महिना','Avg Bill (today)':'सरासरी बिल (आज)','Best Day':'सर्वोत्तम दिवस','All-time':'एकूण काळ','Today\'s Sales':'आजची विक्री','Bills Today':'आजची बिले',
+  'Revenue · last 7 days':'उत्पन्न · मागील ७ दिवस','Top items':'अव्वल आयटम','Top staff':'अव्वल कर्मचारी','Top categories':'अव्वल श्रेणी','No sales in this period.':'या कालावधीत विक्री नाही.',
+  // Config / users
+  'Users':'वापरकर्ते','Set password':'पासवर्ड सेट करा','Reset Pwd':'पासवर्ड रीसेट','Change mobile':'मोबाइल बदला','Add mobile':'मोबाइल जोडा',
+  'Download Backup':'बॅकअप डाउनलोड','Restore from File':'फाइलमधून रिस्टोअर','Backup Now':'आता बॅकअप','List Backups':'बॅकअप यादी','Delete All':'सर्व हटवा',
+  // Common
+  'Loading…':'लोड होत आहे…','Search':'शोधा','Name':'नाव','Room':'रूम','Phone':'फोन','Today':'आज','Yesterday':'काल'
+};
+// Translate an interface string; unknown strings fall through unchanged.
+function t(s){if(I18N_LANG!=='mr'||s==null)return s;var v=MR[s];return v!==undefined?v:s;}
+function isMarathi(){return I18N_LANG==='mr';}
+function setLang(l){try{localStorage.setItem('gv-lang',l);}catch(e){}I18N_LANG=l;location.reload();}
+// Brand wordmark: Marathi spelling in Marathi mode, else English.
+function brandMark(){return I18N_LANG==='mr'?'गावठाण':'Gavthan';}
+function TranslateToggle(){
+  var on=I18N_LANG==='mr';
   return h('button',{className:'theme-toggle tr'+(on?' on':''),translate:'no',
-    title:on?'Show original (English)':'Translate to Marathi (Google)','aria-label':'Translate page to Marathi',
-    onClick:toggle},
+    title:on?'Show original (English)':'मराठीत पहा','aria-label':'Toggle language',
+    onClick:function(){setLang(on?'en':'mr');}},
     h('svg',{width:16,height:16,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':'true'},
       h('path',{key:1,d:'m5 8 6 6'}),h('path',{key:2,d:'m4 14 6-6 2-3'}),h('path',{key:3,d:'M2 5h12'}),
       h('path',{key:4,d:'M7 2h1'}),h('path',{key:5,d:'m22 22-5-10-5 10'}),h('path',{key:6,d:'M14 18h6'})));
@@ -486,7 +593,8 @@ Object.assign(ICON_PATHS,{
   cigarette:['M17 12H3a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h14','M18 8c0-2.5-2-2.5-2-5','M21 16a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1','M22 8c0-2.5-2-2.5-2-5','M7 12v4'],
   utensils:['M2 12h20','M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8','m4 8 16-4','m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8'],
   users:['M20 21a8 8 0 0 0-16 0','M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z'],
-  book:['M4 19.5A2.5 2.5 0 0 1 6.5 17H20','M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z']
+  book:['M4 19.5A2.5 2.5 0 0 1 6.5 17H20','M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z'],
+  palette:['M12 2a10 10 0 1 0 0 20h.5a2 2 0 0 0 1.5-3.35 2 2 0 0 1 1.48-3.4H18a4 4 0 0 0 4-4 10 10 0 0 0-10-9.25Z','M8.5 10.5h.01','M12 7.5h.01','M15.5 10.5h.01','M10 15.5h.01']
 });
 // Sidebar nav glyph per tab.
 var NAV_ICON={orders:'receipt',history:'clock',menu:'book',customers:'users',manager:'barchart',users:'settings',new:'plus'};
@@ -497,8 +605,8 @@ function ic(name,size){
   return h('svg',{width:size||18,height:size||18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','strokeWidth':1.6,'strokeLinecap':'round','strokeLinejoin':'round','aria-hidden':'true',style:{flexShrink:0,verticalAlign:'-0.18em'}},kids);
 }
 // A button label: icon + text, with the text kept together so wrapping is clean.
-function btn(name,text){return [h('span',{key:'i',style:{display:'inline-flex'}},ic(name)),h('span',{key:'t',style:{marginLeft:6}},text)];}
-function btnR(text,name){return [h('span',{key:'t',style:{marginRight:6}},text),h('span',{key:'i',style:{display:'inline-flex'}},ic(name))];}
+function btn(name,text){return [h('span',{key:'i',style:{display:'inline-flex'}},ic(name)),h('span',{key:'t',style:{marginLeft:6}},t(text))];}
+function btnR(text,name){return [h('span',{key:'t',style:{marginRight:6}},t(text)),h('span',{key:'i',style:{display:'inline-flex'}},ic(name))];}
 
 // ── SUPABASE DATA LAYER ───────────────────────────
 function sbErr(e){return e&&(e.message||e.details||JSON.stringify(e));}
@@ -759,7 +867,7 @@ function LoginScreen(){
     loginReceipt(),
     h('div',{className:'login-box'},
       h('div',{className:'login-logo'},h('em',null,'Gavthan')),
-      h('div',{className:'login-sub'}, locked?'Account temporarily locked':'Restaurant billing · staff sign in'),
+      h('div',{className:'login-sub'}, locked?t('Account temporarily locked'):t('Restaurant billing · staff sign in')),
       locked
         ? h('div',{className:'lock-card',role:'alert'},
             h('div',{className:'lock-ic'},lockSvg()),
@@ -777,24 +885,24 @@ function LoginScreen(){
           : h('div',null,
               err&&h('div',{className:'msg-err',role:'alert'},err),
               useEmail
-                ? h('div',{className:'fld'},h('label',{htmlFor:'lg-email'},'Email'),
+                ? h('div',{className:'fld'},h('label',{htmlFor:'lg-email'},t('Email')),
                     h('input',{id:'lg-email',type:'email',autoComplete:'username',inputMode:'email',value:email,onChange:function(e){setEmail(e.target.value);},placeholder:'you@example.com',onKeyDown:onKey}))
-                : h('div',{className:'fld'},h('label',{htmlFor:'lg-mobile'},'Mobile number'),
+                : h('div',{className:'fld'},h('label',{htmlFor:'lg-mobile'},t('Mobile number')),
                     h('input',{id:'lg-mobile',type:'tel',autoComplete:'tel-national',inputMode:'tel',value:mobile,maxLength:16,
                       onChange:function(e){setMobile(e.target.value.replace(/[^0-9+ ]/g,''));},placeholder:'98765 43210',onKeyDown:onKey})),
-              h('div',{className:'fld',style:{marginBottom:18}},h('label',{htmlFor:'lg-pass'},'Password'),
+              h('div',{className:'fld',style:{marginBottom:18}},h('label',{htmlFor:'lg-pass'},t('Password')),
                 h('div',{className:'pw-wrap'},
-                  h('input',{id:'lg-pass',type:showPw?'text':'password',autoComplete:'current-password',value:pass,onChange:function(e){setPass(e.target.value);},placeholder:'Your password',onKeyDown:onKey}),
+                  h('input',{id:'lg-pass',type:showPw?'text':'password',autoComplete:'current-password',value:pass,onChange:function(e){setPass(e.target.value);},placeholder:t('Your password'),onKeyDown:onKey}),
                   h('button',{type:'button',className:'pw-toggle','aria-label':showPw?'Hide password':'Show password',onClick:function(){setShowPw(!showPw);}},showPw?eyeOffSvg():eyeSvg())
                 )
               ),
               h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center',marginBottom:10},onClick:doAuth,disabled:busy},
-                busy&&h('span',{className:'spin'}),'Sign in'),
+                busy&&h('span',{className:'spin'}),t('Sign in')),
               h('div',{style:{textAlign:'center',fontSize:11.5,marginBottom:8,display:'flex',justifyContent:'center',gap:16,flexWrap:'wrap'}},
-                h('span',{className:'login-link',onClick:function(){setUseEmail(!useEmail);setErr('');}},useEmail?'Use mobile number instead':'Use email instead'),
-                h('span',{className:'login-link',onClick:doForgot},'Forgot password?')
+                h('span',{className:'login-link',onClick:function(){setUseEmail(!useEmail);setErr('');}},useEmail?t('Use mobile number instead'):t('Use email instead')),
+                h('span',{className:'login-link',onClick:doForgot},t('Forgot password?'))
               ),
-              h('div',{className:'login-foot'},'No account? Ask your admin to add you.')
+              h('div',{className:'login-foot'},t('No account? Ask your admin to add you.'))
             )
     )
     )
@@ -813,6 +921,7 @@ function App(props){
   var _users=useState([]);var users=_users[0];var setUsers=_users[1];
   var _selId=useState(null);var selId=_selId[0];var setSelId=_selId[1];
   var _billId=useState(null);var billId=_billId[0];var setBillId=_billId[1];
+  var _appear=useState(false);var appearOpen=_appear[0];var setAppearOpen=_appear[1];
   // Preview bill number — peeks at lastBillNo+1 from config; only used for unsettled previews
   var _previewBN=useState(null);var previewBillNo=_previewBN[0];var setPreviewBillNo=_previewBN[1];
   var _dbOk=useState(null);var dbOk=_dbOk[0];var setDbOk=_dbOk[1];
@@ -1451,19 +1560,21 @@ function App(props){
     h('div',{className:'shell'},
     h('div',{className:'hdr'},
       h('div',{className:'logo'},h('em',{translate:'no'},brandMark())),
-      h('div',{className:'nav'},tabs.map(function(t){
-        return h('button',{key:t[0],className:'nb'+(tab===t[0]?' on':''),onClick:function(){setTab(t[0]);}},
-          h('span',{className:'nb-ic'},ic(NAV_ICON[t[0]]||'receipt')),h('span',{className:'nb-tx'},t[1]));
+      h('div',{className:'nav'},tabs.map(function(tb){
+        return h('button',{key:tb[0],className:'nb'+(tab===tb[0]?' on':''),onClick:function(){setTab(tb[0]);}},
+          h('span',{className:'nb-ic'},ic(NAV_ICON[tb[0]]||'receipt')),h('span',{className:'nb-tx'},t(tb[1])));
       })),
       h('div',{className:'hdr-side'},
         h('div',{className:'acct'},
           h('span',{className:'acct-dot',title:dbOk===null?'Connecting…':dbOk?'DB Connected':'DB Error',
             style:{background:dbOk===null?'#d1d5db':dbOk?'#22c55e':'#ef4444'}}),
           h('span',{className:'acct-name'},h('strong',{translate:'no'},displayName)),
-          h('span',{className:admin?'badge-admin':'badge-user'},admin?'Admin':'Staff')),
+          h('span',{className:admin?'badge-admin':'badge-user'},t(admin?'Admin':'Staff'))),
         h('div',{className:'side-tools'},
-          h('span',{className:'side-tool'},h(TranslateToggle,null),h('span',{className:'side-lbl'},'Language')),
-          h('span',{className:'side-tool'},h(ThemeToggle,null),h('span',{className:'side-lbl'},'Theme'))),
+          h('span',{className:'side-tool'},h(TranslateToggle,null),h('span',{className:'side-lbl'},t('Language'))),
+          h('span',{className:'side-tool'},
+            h('button',{className:'theme-toggle',title:'Appearance — colour & theme','aria-label':'Appearance',onClick:function(){setAppearOpen(true);}},ic('palette',16)),
+            h('span',{className:'side-lbl'},t('Colours')))),
         h('button',{className:'btn xs btn-r side-signout',onClick:logout},btn('power','Sign Out'))
       )
     ),
@@ -1484,7 +1595,8 @@ function App(props){
         supa.from('mh_customers').update({phone:ph}).eq('id',billCust.id)
           .then(function(r){if(r.error)showErr(new Error(sbErr(r.error)));else fetchAll();});
       }
-    })
+    }),
+    appearOpen&&h(AppearanceModal,{onClose:function(){setAppearOpen(false);}})
   );
 }
 
@@ -1498,8 +1610,8 @@ function OrdersTab(props){
   return h('div',null,
     menuErr&&h('div',{style:{background:'#FEF2F2',color:'#991B1B',border:'1px solid #FECACA',borderRadius:8,padding:'10px 12px',marginBottom:8,fontSize:12}},menuErr),
     onNew&&h('button',{className:'btn btn-a',style:{marginBottom:8},onClick:onNew},btn('plus','New order')),
-    h('input',{placeholder:'Search customer / room…',value:q,onChange:function(e){setQ(e.target.value);},style:{marginBottom:8}}),
-    list.length===0&&h('div',{className:'empty card'},'No active customers. Tap New order to add.'),
+    h('input',{placeholder:t('Search customer / room…'),value:q,onChange:function(e){setQ(e.target.value);},style:{marginBottom:8}}),
+    list.length===0&&h('div',{className:'empty card'},t('No active customers. Tap New order to add.')),
     list.map(function(c){
       return h('div',{key:c.id,className:'ccard'+(c.id===selId?' sel':''),onClick:function(){setSelId(c.id===selId?null:c.id);}},
         h('div',{className:'row bw',translate:'no'},
@@ -1557,10 +1669,10 @@ function OrderPanel(props){
   }
   return h('div',{onClick:function(e){e.stopPropagation();}},
     h('div',{className:'hr'}),
-    h('div',{style:{fontSize:11,color:'var(--primary)',fontWeight:600,marginBottom:4}},'Add items'),
-    h('input',{placeholder:'Search menu…',value:q,onChange:function(e){setQ(e.target.value);},style:{marginBottom:6}}),
+    h('div',{style:{fontSize:11,color:'var(--primary)',fontWeight:600,marginBottom:4}},t('Add items')),
+    h('input',{placeholder:t('Search menu…'),value:q,onChange:function(e){setQ(e.target.value);},style:{marginBottom:6}}),
     h('div',{className:'cats'},cats.map(function(c){return h('button',{key:c,className:cat===c?'on':'',title:c,onClick:function(){setCat(c);},style:{fontSize:12,padding:'6px 12px',lineHeight:1,display:'flex',alignItems:'center',gap:6},translate:'no'},catIcon(c,16),c);})),
-    h('div',{className:'sb'},filtered.length===0?h('div',{style:{fontSize:12,color:'var(--text-2)',padding:8}},'No items.'):
+    h('div',{className:'sb'},filtered.length===0?h('div',{style:{fontSize:12,color:'var(--text-2)',padding:8}},t('No items.')):
       filtered.map(function(mi){
         var inO=cust.items.find(function(i){return i.id===mi.id;});
         return h('div',{key:mi.id,className:'mi-pick'+(inO?' in':''),onClick:function(){upsertItem(cust.id,mi.id,1);}},
@@ -1576,7 +1688,7 @@ function OrderPanel(props){
     // ── Visible section divider between menu picker and current bill ──
     cust.items.length>0&&h('div',{style:{borderTop:'2px dashed var(--primary)',marginTop:10,marginBottom:6,paddingTop:8}}),
     cust.items.length>0&&h('div',{className:'cur-order'},
-      h('div',{style:{fontSize:11,color:'var(--green)',fontWeight:600,marginBottom:6}},'Current order'),
+      h('div',{style:{fontSize:11,color:'var(--green)',fontWeight:600,marginBottom:6}},t('Current order')),
       h('div',{className:'sb'},cust.items.map(function(it){
         var tms=itemTimes(it);
         return h('div',{key:it.id,className:'li'},
@@ -1998,41 +2110,9 @@ function HistoryTab(props){
   var years=[];for(var y=now.getFullYear();y>=now.getFullYear()-4;y--)years.push(String(y));
   var hasFilter=searchName||dateFrom||dateTo||selStaff!=='all'||(filterMode==='month')||(filterMode==='year');
 
+  // Revenue totals and the daily closing summary live in the Manager tab; History
+  // stays focused on browsing/searching past bills (no duplicated figures here).
   return h('div',null,
-    h('div',{className:'metrics'},
-      h('div',{className:'met'},h('div',{className:'ml'},"Today's Rev"),h('div',{className:'mv'},'₹'+todayRev)),
-      h('div',{className:'met'},h('div',{className:'ml'},'Bills Today'),h('div',{className:'mv'},todaySett.length)),
-      h('div',{className:'met'},h('div',{className:'ml'},'Total Rev'),h('div',{className:'mv'},'₹'+allRev))
-    ),
-    // Daily closing summary — per-staff breakdown for end-of-day reconciliation
-    h('div',{className:'card'},
-      h('div',{className:'ttl'},"Today's Closing Summary"),
-      h('div',{className:'muted',style:{fontSize:11,marginBottom:8}},new Date().toLocaleDateString('en-IN',{weekday:'long',day:'2-digit',month:'short',year:'numeric'})),
-      todaySett.length===0
-        ? h('div',{className:'muted',style:{fontSize:12}},'No bills settled today yet.')
-        : h('div',null,
-            (function(){
-              var byStaff={};
-              todaySett.forEach(function(c){
-                var k=c.added_by||'unknown';
-                if(!byStaff[k])byStaff[k]={count:0,rev:0};
-                byStaff[k].count++;byStaff[k].rev+=finalTotal(c);
-              });
-              return Object.keys(byStaff).map(function(k){
-                var su=(props.users||[]).find(function(u){return u.email===k;});
-                var nm=su?(su.display_name||k.split('@')[0]):k;
-                return h('div',{key:k,className:'row bw',style:{fontSize:12,padding:'4px 0',borderBottom:'1px dotted var(--border)'}},
-                  h('span',null,nm+' — '+byStaff[k].count+' bill'+(byStaff[k].count!==1?'s':'')),
-                  h('span',{style:{fontWeight:700,color:'var(--primary)'}},'₹'+byStaff[k].rev)
-                );
-              });
-            })(),
-            h('div',{className:'row bw',style:{fontSize:14,fontWeight:700,paddingTop:6,marginTop:2,borderTop:'2px solid #333'}},
-              h('span',null,'TOTAL — '+todaySett.length+' bill'+(todaySett.length!==1?'s':'')),
-              h('span',{style:{color:'var(--primary)'}},'₹'+todayRev)
-            )
-          )
-    ),
     h('div',{className:'card'},
       h('div',{className:'row bw',style:{marginBottom:10,flexWrap:'wrap',gap:6}},
         h('div',{className:'ttl',style:{margin:0}},'Billing History'),
@@ -2060,7 +2140,7 @@ function HistoryTab(props){
           years.map(function(y){return h('option',{key:y,value:y},y);}))
       ),
       h('div',{className:'search-row',style:{marginTop:6}},
-        h('input',{placeholder:'Search customer / room…',value:searchName,onChange:function(e){setSearchName(e.target.value);},style:{flex:2}}),
+        h('input',{placeholder:t('Search customer / room…'),value:searchName,onChange:function(e){setSearchName(e.target.value);},style:{flex:2}}),
         staffList.length>0&&h('select',{value:selStaff,onChange:function(e){setSelStaff(e.target.value);},style:{flex:1,minWidth:0}},
           h('option',{value:'all'},'All Staff'),
           staffList.map(function(u){return h('option',{key:u.id,value:u.email},initCap(u.display_name||u.email.split('@')[0]));})
