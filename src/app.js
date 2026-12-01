@@ -1998,41 +1998,9 @@ function HistoryTab(props){
   var years=[];for(var y=now.getFullYear();y>=now.getFullYear()-4;y--)years.push(String(y));
   var hasFilter=searchName||dateFrom||dateTo||selStaff!=='all'||(filterMode==='month')||(filterMode==='year');
 
+  // Revenue totals and the daily closing summary live in the Manager tab; History
+  // stays focused on browsing/searching past bills (no duplicated figures here).
   return h('div',null,
-    h('div',{className:'metrics'},
-      h('div',{className:'met'},h('div',{className:'ml'},"Today's Rev"),h('div',{className:'mv'},'₹'+todayRev)),
-      h('div',{className:'met'},h('div',{className:'ml'},'Bills Today'),h('div',{className:'mv'},todaySett.length)),
-      h('div',{className:'met'},h('div',{className:'ml'},'Total Rev'),h('div',{className:'mv'},'₹'+allRev))
-    ),
-    // Daily closing summary — per-staff breakdown for end-of-day reconciliation
-    h('div',{className:'card'},
-      h('div',{className:'ttl'},"Today's Closing Summary"),
-      h('div',{className:'muted',style:{fontSize:11,marginBottom:8}},new Date().toLocaleDateString('en-IN',{weekday:'long',day:'2-digit',month:'short',year:'numeric'})),
-      todaySett.length===0
-        ? h('div',{className:'muted',style:{fontSize:12}},'No bills settled today yet.')
-        : h('div',null,
-            (function(){
-              var byStaff={};
-              todaySett.forEach(function(c){
-                var k=c.added_by||'unknown';
-                if(!byStaff[k])byStaff[k]={count:0,rev:0};
-                byStaff[k].count++;byStaff[k].rev+=finalTotal(c);
-              });
-              return Object.keys(byStaff).map(function(k){
-                var su=(props.users||[]).find(function(u){return u.email===k;});
-                var nm=su?(su.display_name||k.split('@')[0]):k;
-                return h('div',{key:k,className:'row bw',style:{fontSize:12,padding:'4px 0',borderBottom:'1px dotted var(--border)'}},
-                  h('span',null,nm+' — '+byStaff[k].count+' bill'+(byStaff[k].count!==1?'s':'')),
-                  h('span',{style:{fontWeight:700,color:'var(--primary)'}},'₹'+byStaff[k].rev)
-                );
-              });
-            })(),
-            h('div',{className:'row bw',style:{fontSize:14,fontWeight:700,paddingTop:6,marginTop:2,borderTop:'2px solid #333'}},
-              h('span',null,'TOTAL — '+todaySett.length+' bill'+(todaySett.length!==1?'s':'')),
-              h('span',{style:{color:'var(--primary)'}},'₹'+todayRev)
-            )
-          )
-    ),
     h('div',{className:'card'},
       h('div',{className:'row bw',style:{marginBottom:10,flexWrap:'wrap',gap:6}},
         h('div',{className:'ttl',style:{margin:0}},'Billing History'),
