@@ -484,8 +484,12 @@ Object.assign(ICON_PATHS,{
   soup:['M3 11h18','M5 11a7 7 0 0 0 14 0','M8 22a6 6 0 0 1-3-5','M19 17a6 6 0 0 1-3 5','M12 2a2.4 2.4 0 0 0-1 2 2.4 2.4 0 0 0 1 2','M8.9 2.5a2.4 2.4 0 0 0-1 2 2.4 2.4 0 0 0 1 2','M15.1 2.5a2.4 2.4 0 0 0-1 2 2.4 2.4 0 0 0 1 2'],
   fish:['M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z','M18 12v.5','M16 17.93a9.77 9.77 0 0 1 0-11.86','M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33','M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4'],
   cigarette:['M17 12H3a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h14','M18 8c0-2.5-2-2.5-2-5','M21 16a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1','M22 8c0-2.5-2-2.5-2-5','M7 12v4'],
-  utensils:['M2 12h20','M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8','m4 8 16-4','m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8']
+  utensils:['M2 12h20','M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8','m4 8 16-4','m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8'],
+  users:['M20 21a8 8 0 0 0-16 0','M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z'],
+  book:['M4 19.5A2.5 2.5 0 0 1 6.5 17H20','M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z']
 });
+// Sidebar nav glyph per tab.
+var NAV_ICON={orders:'receipt',history:'clock',menu:'book',customers:'users',manager:'barchart',users:'settings',new:'plus'};
 function ic(name,size){
   var ds=ICON_PATHS[name]; if(!ds) return null;
   var kids=ds.map(function(d,i){return h('path',{key:i,d:d});});
@@ -1444,12 +1448,14 @@ function App(props){
       ic('alert'),' You are offline — changes will not be saved until the connection returns.'),
     idleWarn&&online&&h('div',{style:{background:'var(--primary)',color:'#fff',padding:'6px 12px',fontSize:12,fontWeight:600,textAlign:'center'}},
       ic('clock'),' You will be logged out in 1 minute due to inactivity. Move the mouse or tap to stay signed in.'),
+    h('div',{className:'shell'},
     h('div',{className:'hdr'},
       h('div',{className:'logo'},h('em',{translate:'no'},brandMark())),
       h('div',{className:'nav'},tabs.map(function(t){
-        return h('button',{key:t[0],className:'nb'+(tab===t[0]?' on':''),onClick:function(){setTab(t[0]);}},t[1]);
+        return h('button',{key:t[0],className:'nb'+(tab===t[0]?' on':''),onClick:function(){setTab(t[0]);}},
+          h('span',{className:'nb-ic'},ic(NAV_ICON[t[0]]||'receipt')),h('span',{className:'nb-tx'},t[1]));
       })),
-      h('div',{style:{display:'flex',alignItems:'center',gap:6,marginLeft:'auto',flexShrink:0}},
+      h('div',{className:'hdr-side'},
         h('span',{title:dbOk===null?'Connecting…':dbOk?'DB Connected':'DB Error',
           style:{width:8,height:8,borderRadius:'50%',flexShrink:0,
             background:dbOk===null?'#d1d5db':dbOk?'#22c55e':'#ef4444',
@@ -1471,7 +1477,7 @@ function App(props){
       tab==='customers'&&admin&&h(CustomersTab,{custs}),
       tab==='manager' &&admin&&h(ManagerTab,{custs,cats,users}),
       tab==='users'   &&superAdmin&&h(UsersTab,{users,currentUid:user.id,currentEmail:user.email,superAdmin:superAdmin,addUser,toggleUserActive,changeUserRole,sendReset,deleteUser,setUserPhone,setUserPassword,sessionTimeout,saveSessionTimeout,upiId,saveUpiId,upiQrText,saveUpiQr,backupDatabase,restoreFromBackup,driveInterval,saveDriveInterval,driveLast})
-    ),
+    )),
     billCust&&h(BillModal,{cust:billCust,cats,previewBillNo:previewBillNo,upiId:upiId,upiQrText:upiQrText,onClose:function(){setBillId(null);},
       updateCustomer:updateCustomer,
       onSavePhone:function(ph){

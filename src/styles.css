@@ -49,6 +49,14 @@
   --glass-blur:saturate(1.7) blur(14px);
 
   --hdr-h:54px;
+
+  /* Type system */
+  --font-ui:'Inter','Segoe UI',system-ui,-apple-system,'Helvetica Neue',sans-serif;
+  --font-display:'Fraunces','Iowan Old Style',Georgia,'Times New Roman',serif;
+  --font-mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+
+  --sidebar-w:248px;
+  --content-max:1500px;
   color-scheme:light;
 }
 
@@ -96,7 +104,7 @@
 html{-webkit-text-size-adjust:100%}
 
 body{
-  font-family:'Inter','Segoe UI',system-ui,-apple-system,'Helvetica Neue',sans-serif;
+  font-family:var(--font-ui);
   font-size:13px;
   line-height:1.5;
   color:var(--text);
@@ -701,6 +709,113 @@ body{top:0!important;position:static!important}
   .gauge-wrap{width:230px;height:230px}
   .gauge-val{font-size:34px}
 }
+
+/* ============================================================================
+   Top-1% redesign layer — display/mono type, a real desktop sidebar shell, and
+   a centered content column. Loaded last so it wins the cascade.
+   ========================================================================== */
+
+/* ── Typography: brand in Fraunces, figures in mono ──────────────────────── */
+.logo,.login-logo,.login-receipt .rc-name{font-family:var(--font-display);font-weight:600;letter-spacing:-.01em}
+.panel-h,.gauge-cap{font-family:var(--font-ui)}
+.mv,.kpi-v,.gauge-val,.rank-val,.lock-timer,.mi-pick .mi-price,.mi-pick .mi-qty,.bar-v,.badge-admin,.badge-user{
+  font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.kpi-v,.mv,.gauge-val{letter-spacing:-.01em}
+
+/* ── Nav rows: an icon + label, compact pill on mobile, full rows in the sidebar ── */
+.nb{display:inline-flex;align-items:center;gap:7px}
+.nb-ic{display:none;align-items:center;color:var(--text-3);flex-shrink:0}
+.nb.on .nb-ic{color:var(--primary)}
+.nb-ic svg{width:17px;height:17px}
+
+/* ── Header side group (status, user, toggles, sign-out) ─────────────────── */
+.hdr-side{display:flex;align-items:center;gap:7px;margin-left:auto;flex-shrink:0}
+
+/* ============================================================================
+   Desktop shell (>=1024): the app becomes a two-column grid — a persistent
+   sidebar + a wide, scrolling content area. No more phone column on a desktop.
+   ========================================================================== */
+/* The shell is transparent on phones (children flow in .wrap's column) and
+   becomes the two-column grid container on desktop. */
+.shell{display:contents}
+
+@media (min-width:1024px){
+  body{padding:0}
+  .wrap{
+    max-width:none;width:100%;
+    display:block;border-radius:0;box-shadow:none;background:var(--bg);
+  }
+  .shell{
+    display:grid;
+    grid-template-columns:var(--sidebar-w) minmax(0,1fr);
+    grid-template-rows:100%;
+    min-height:100vh;min-height:100dvh;
+  }
+
+  /* Sidebar — the header, turned on its side and pinned full-height. */
+  .hdr{
+    grid-column:1;grid-row:1;
+    flex-direction:column;align-items:stretch;flex-wrap:nowrap;
+    gap:14px;
+    height:100vh;height:100dvh;position:sticky;top:0;
+    padding:22px 16px;
+    border-bottom:none;border-right:1px solid var(--border);
+    border-radius:0;
+    background:var(--surface);
+    overflow-y:auto;
+  }
+  .logo{font-size:24px;padding:4px 8px 2px}
+
+  .nav{
+    flex-direction:column;align-items:stretch;gap:2px;
+    background:none;padding:0;border-radius:0;width:100%;
+    margin-top:4px;
+  }
+  .nb{
+    width:100%;justify-content:flex-start;text-align:left;
+    padding:9px 12px;border-radius:10px;font-size:13px;gap:11px;
+  }
+  .nb-ic{display:inline-flex}
+  .nb.on{box-shadow:none;background:var(--primary-tint);color:var(--primary)}
+  .nb:hover:not(.on){background:var(--surface-2)}
+
+  /* Push the account block to the bottom of the rail and stack it. */
+  .hdr-side{
+    margin-left:0;margin-top:auto;
+    flex-direction:column;align-items:stretch;gap:9px;width:100%;
+    padding-top:14px;border-top:1px solid var(--border);
+  }
+  .hdr-side > span:nth-child(2){order:-1;font-size:13px!important}
+  .hdr-side .theme-toggle{align-self:flex-start}
+  .hdr-side .btn{width:100%;justify-content:center}
+
+  /* Content area — wide, scrolls on its own, holds a centered column. */
+  .body{
+    grid-column:2;grid-row:1;
+    height:100vh;height:100dvh;overflow-y:auto;
+    padding:32px 40px 48px;
+  }
+  .body > div{max-width:1180px;margin-inline:auto;width:100%}
+
+  /* Dashboards get room to breathe on the wide canvas. */
+  .dash{gap:16px}
+  .kpis{grid-template-columns:repeat(4,1fr);gap:14px}
+}
+
+/* Extra-wide: cap the whole app and center it on the page so it never sprawls. */
+@media (min-width:1560px){
+  .shell{max-width:var(--content-max);margin-inline:auto;box-shadow:0 0 0 1px var(--border)}
+}
+
+/* ── Component polish shared across breakpoints ──────────────────────────── */
+.btn{border-radius:10px}
+.xs{border-radius:9px}
+input,select{border-radius:10px}
+.ccard{border-radius:14px;padding:13px 14px}
+.card{border-radius:16px}
+.met{background:var(--surface);border:1px solid var(--border)}
+:root[data-theme="dark"] .met{background:var(--surface-2)}
+.panel-h{font-size:13px}
 
 /* Respect users who prefer less motion */
 @media (prefers-reduced-motion:reduce){
