@@ -253,13 +253,32 @@ applyTheme(getTheme()); // run at import time to avoid a flash of the wrong them
 // The Gavthan palette — the same token colours the web + Android (Capacitor
 // WebView) app ships with: terracotta brand (light), indigo accent (dark), and
 // the semantic green / crimson / amber / blue.
+// Named accent themes (each a single base colour; button shades, tints, ring and
+// the preview "pie" are all derived from it). Beyond these, "Custom" opens a full
+// Material colour grid to pick any hue.
 var ACCENTS=[
-  {k:'terracotta',n:'Terracotta',p:'#b45309',p6:'#9a4708',p7:'#7c3a06',rgb:'180,83,9'},
-  {k:'indigo',n:'Indigo',p:'#8aa4ff',p6:'#7793f2',p7:'#6a86ea',rgb:'138,164,255'},
-  {k:'green',n:'Green',p:'#15803d',p6:'#166534',p7:'#14532d',rgb:'21,128,61'},
-  {k:'crimson',n:'Crimson',p:'#b91c1c',p6:'#991b1b',p7:'#7f1d1d',rgb:'185,28,28'},
-  {k:'amber',n:'Amber',p:'#92400e',p6:'#78350f',p7:'#713f12',rgb:'146,64,14'},
-  {k:'blue',n:'Blue',p:'#1d4ed8',p6:'#1e40af',p7:'#1e3a8a',rgb:'29,78,216'}
+  {k:'terracotta',n:'Terracotta',p:'#b45309'},
+  {k:'indigo',n:'Indigo',p:'#6366f1'},
+  {k:'forest',n:'Forest',p:'#15803d'},
+  {k:'ocean',n:'Ocean',p:'#0891b2'},
+  {k:'plum',n:'Plum',p:'#9333ea'},
+  {k:'rose',n:'Rose',p:'#e11d48'},
+  {k:'crimson',n:'Crimson',p:'#b91c1c'},
+  {k:'amber',n:'Amber',p:'#d97706'},
+  {k:'lime',n:'Lime',p:'#65a30d'},
+  {k:'teal',n:'Teal',p:'#0d9488'},
+  {k:'blue',n:'Blue',p:'#2563eb'},
+  {k:'slate',n:'Slate',p:'#475569'}
+];
+// Full Material grid for the Custom picker (rows of 8).
+var MATERIAL=[
+  '#ef4444','#dc2626','#b91c1c','#f43f5e','#e11d48','#be123c','#ec4899','#db2777',
+  '#d946ef','#c026d3','#a21caf','#a855f7','#9333ea','#7e22ce','#8b5cf6','#7c3aed',
+  '#6366f1','#4f46e5','#4338ca','#3b82f6','#2563eb','#1d4ed8','#1e40af','#60a5fa',
+  '#38bdf8','#0ea5e9','#0284c7','#22d3ee','#06b6d4','#0891b2','#2dd4bf','#0d9488',
+  '#14b8a6','#10b981','#059669','#22c55e','#16a34a','#15803d','#4ade80','#65a30d',
+  '#84cc16','#a3e635','#eab308','#ca8a04','#facc15','#f59e0b','#d97706','#b45309',
+  '#fb923c','#f97316','#ea580c','#92400e','#78716c','#57534e','#64748b','#334155'
 ];
 // Gradient presets for the primary action. '' = solid (just the accent).
 var GRADS=[
@@ -271,23 +290,34 @@ var GRADS=[
   {k:'mango',n:'Mango',css:'linear-gradient(135deg,#fbbf24,#f97316)'},
   {k:'dusk',n:'Dusk',css:'linear-gradient(135deg,#6366f1,#ec4899)'}
 ];
+function hexRgb(h){h=(h||'').replace('#','');if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];return [parseInt(h.slice(0,2),16)||0,parseInt(h.slice(2,4),16)||0,parseInt(h.slice(4,6),16)||0];}
+function rgbStr(h){var c=hexRgb(h);return c[0]+','+c[1]+','+c[2];}
+function darken(h,f){var c=hexRgb(h);return '#'+c.map(function(x){var v=Math.max(0,Math.round(x*(1-f)));return ('0'+v.toString(16)).slice(-2);}).join('');}
+// Four-tone "pie" preview, like a theme swatch.
+function pieCss(p){var r=rgbStr(p);return 'conic-gradient('+darken(p,.3)+' 0 25%,'+p+' 25% 50%,rgba('+r+',.5) 50% 75%,rgba('+r+',.22) 75% 100%)';}
 function findAccent(k){for(var i=0;i<ACCENTS.length;i++)if(ACCENTS[i].k===k)return ACCENTS[i];return ACCENTS[0];}
 function findGrad(k){for(var i=0;i<GRADS.length;i++)if(GRADS[i].k===k)return GRADS[i];return GRADS[0];}
 function getAccent(){try{return localStorage.getItem('gv-accent')||'terracotta';}catch(e){return 'terracotta';}}
+function getCustomHex(){try{return (localStorage.getItem('gv-accent-hex')||'#2563eb').toLowerCase();}catch(e){return '#2563eb';}}
 function getGrad(){try{return localStorage.getItem('gv-grad')||'';}catch(e){return '';}}
+function accentHex(k){return k==='custom'?getCustomHex():findAccent(k).p;}
 function applyAccent(k){
-  var a=findAccent(k),s=document.documentElement.style;
-  s.setProperty('--primary',a.p);s.setProperty('--primary-600',a.p6);s.setProperty('--primary-700',a.p7);
-  s.setProperty('--primary-rgb',a.rgb);
-  s.setProperty('--primary-tint','rgba('+a.rgb+',.12)');
-  s.setProperty('--primary-tint-2','rgba('+a.rgb+',.24)');
-  s.setProperty('--ring','0 0 0 3px rgba('+a.rgb+',.28)');
+  var p=accentHex(k),rgb=rgbStr(p),s=document.documentElement.style;
+  s.setProperty('--primary',p);s.setProperty('--primary-600',darken(p,.12));s.setProperty('--primary-700',darken(p,.24));
+  s.setProperty('--primary-rgb',rgb);
+  s.setProperty('--primary-tint','rgba('+rgb+',.12)');
+  s.setProperty('--primary-tint-2','rgba('+rgb+',.24)');
+  s.setProperty('--ring','0 0 0 3px rgba('+rgb+',.28)');
 }
 function applyGrad(k){
   var g=findGrad(k),s=document.documentElement.style;
   if(g.css)s.setProperty('--accent-grad',g.css);else s.removeProperty('--accent-grad');
 }
 applyAccent(getAccent());applyGrad(getGrad()); // at import, before first paint
+
+// Theme preference: light | dark | system (system follows the OS, stored as "no key").
+function getThemePref(){try{var v=localStorage.getItem('gh-theme');if(v==='dark'||v==='light')return v;}catch(e){}return 'system';}
+function osTheme(){return (window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}
 
 function ThemeToggle(){
   var _t=useState(getTheme());var t=_t[0];var setT=_t[1];
@@ -300,38 +330,58 @@ function ThemeToggle(){
     'aria-label':'Toggle theme',onClick:flip},t==='dark'?'☀':'☾');
 }
 
-// Appearance picker — theme + accent colour + gradient. Per-device (localStorage),
-// applied instantly to the CSS custom properties.
+// Appearance picker — theme (light/dark/system) + accent theme (pie cards, or a
+// Custom material grid) + primary-button style. Per-device (localStorage), applied
+// instantly to the CSS custom properties.
 function AppearanceModal(props){
-  var _t=useState(getTheme());var theme=_t[0];var setTheme=_t[1];
+  var _t=useState(getThemePref());var theme=_t[0];var setTheme=_t[1];
   var _a=useState(getAccent());var accent=_a[0];var setAccent=_a[1];
+  var _h=useState(getCustomHex());var customHex=_h[0];var setCustomHex=_h[1];
   var _g=useState(getGrad());var grad=_g[0];var setGrad=_g[1];
-  function pickTheme(nx){try{localStorage.setItem('gh-theme',nx);}catch(e){}applyTheme(nx);setTheme(nx);}
+  function pickTheme(nx){
+    try{if(nx==='system')localStorage.removeItem('gh-theme');else localStorage.setItem('gh-theme',nx);}catch(e){}
+    applyTheme(nx==='system'?osTheme():nx);setTheme(nx);
+  }
   function pickAccent(k){try{localStorage.setItem('gv-accent',k);}catch(e){}applyAccent(k);setAccent(k);}
+  function pickCustom(hx){try{localStorage.setItem('gv-accent-hex',hx);localStorage.setItem('gv-accent','custom');}catch(e){}setCustomHex(hx);applyAccent('custom');setAccent('custom');}
   function pickGrad(k){try{localStorage.setItem('gv-grad',k);}catch(e){}applyGrad(k);setGrad(k);}
+  function accCard(key,name,hex){
+    return h('button',{key:key,className:'acc-card'+(accent===key?' on':''),onClick:function(){key==='custom'?pickAccent('custom'):pickAccent(key);}},
+      h('span',{className:'acc-pie',style:{background:pieCss(hex)}}, accent===key?h('span',{className:'acc-ck'},ic('check',13)):null),
+      h('span',{className:'acc-nm'},t(name)));
+  }
   return h('div',{className:'ovl',onClick:props.onClose},
-    h('div',{className:'modal',style:{maxWidth:440},onClick:function(e){e.stopPropagation();}},
+    h('div',{className:'modal',style:{maxWidth:460},onClick:function(e){e.stopPropagation();}},
       h('div',{className:'mhdr'},
         h('span',{style:{fontWeight:600,fontSize:14,fontFamily:'var(--font-display)'}},t('Appearance')),
         h('button',{className:'btn xs',onClick:props.onClose},ic('x'))),
       h('div',{className:'mbody'},
-        h('div',{className:'addbx-lbl'},t('Theme')),
-        h('div',{className:'seg'},[['light','Light'],['dark','Dark']].map(function(o){
+        // Live preview
+        h('div',{className:'appear-prev'},
+          h('div',{className:'appear-prev-l'},t("Today's Sales")),
+          h('div',{className:'appear-prev-v'},'₹18,450'),
+          h('div',{style:{display:'flex',gap:8,marginTop:10}},
+            h('button',{className:'btn btn-a xs'},btn('plus','New order')),
+            h('button',{className:'btn xs'},btn('printer','KOT')))),
+        h('div',{className:'addbx-lbl',style:{marginTop:16}},t('Theme')),
+        h('div',{className:'seg'},[['light','Light'],['dark','Dark'],['system','System']].map(function(o){
           return h('button',{key:o[0],className:'seg-b'+(theme===o[0]?' on':''),onClick:function(){pickTheme(o[0]);}},t(o[1]));
         })),
-        h('div',{className:'addbx-lbl',style:{marginTop:16}},t('Accent colour')),
-        h('div',{className:'swatches'},ACCENTS.map(function(a){
-          return h('button',{key:a.k,className:'swatch'+(accent===a.k?' on':''),title:a.n,
-            style:{background:a.p},onClick:function(){pickAccent(a.k);}},accent===a.k?ic('check',16):null);
-        })),
+        h('div',{className:'addbx-lbl',style:{marginTop:16}},t('Colour scheme')),
+        h('div',{className:'acc-grid'},
+          ACCENTS.map(function(a){return accCard(a.k,a.n,a.p);})
+            .concat([accCard('custom','Custom',customHex)])),
+        accent==='custom'&&h('div',null,
+          h('div',{className:'muted',style:{fontSize:11,margin:'4px 0 8px'}},t('Tap a colour to build the scheme.')),
+          h('div',{className:'mat-grid'},MATERIAL.map(function(hx){
+            return h('button',{key:hx,className:'mat'+(customHex===hx?' on':''),style:{background:hx},title:hx,
+              onClick:function(){pickCustom(hx);}}, customHex===hx?ic('check',13):null);
+          }))),
         h('div',{className:'addbx-lbl',style:{marginTop:16}},t('Button style')),
         h('div',{className:'grads'},GRADS.map(function(g){
           return h('button',{key:g.k||'solid',className:'grad'+(grad===g.k?' on':''),
             style:{background:g.css||'var(--primary)'},onClick:function(){pickGrad(g.k);}},g.n);
-        })),
-        h('div',{style:{marginTop:18,display:'flex',gap:8,alignItems:'center'}},
-          h('button',{className:'btn btn-a'},btn('check','Primary button')),
-          h('span',{className:'badge-admin'},t('Accent')))
+        }))
       )
     )
   );
@@ -350,7 +400,7 @@ var MR={
   'Orders':'ऑर्डर','History':'इतिहास','Menu':'मेनू','Cust':'ग्राहक','Customers':'ग्राहक','Manager':'व्यवस्थापक','Config':'सेटिंग्ज',
   // Account / appearance
   'Language':'भाषा','Theme':'थीम','Colours':'रंग','Appearance':'स्वरूप','Admin':'अ‍ॅडमिन','Staff':'कर्मचारी',
-  'Light':'उजळ','Dark':'गडद','Accent colour':'ठळक रंग','Button style':'बटण शैली','Primary button':'मुख्य बटण','Accent':'ठळक','Sign Out':'साइन आउट',
+  'Light':'उजळ','Dark':'गडद','System':'सिस्टम','Accent colour':'ठळक रंग','Colour scheme':'रंगसंगती','Button style':'बटण शैली','Custom':'स्वतःची','Tap a colour to build the scheme.':'रंग दाबा, त्यावरून रंगसंगती तयार होते.','Primary button':'मुख्य बटण','Accent':'ठळक','Sign Out':'साइन आउट',
   // Login
   'Mobile number':'मोबाइल नंबर','Password':'पासवर्ड','Your password':'तुमचा पासवर्ड','Sign in':'साइन इन','Signing in…':'साइन इन करत आहे…',
   'Use email instead':'त्याऐवजी ईमेल वापरा','Use mobile number instead':'त्याऐवजी मोबाइल नंबर वापरा','Forgot password?':'पासवर्ड विसरलात?',
