@@ -250,19 +250,16 @@ applyTheme(getTheme()); // run at import time to avoid a flash of the wrong them
 // ── Accent & gradient (user-pickable brand colour) ──────────────────────────
 // Material swatches. Each sets the primary accent + its two button shades; tints
 // and the focus ring are derived from the rgb so they always match the hue.
+// The Gavthan palette — the same token colours the web + Android (Capacitor
+// WebView) app ships with: terracotta brand (light), indigo accent (dark), and
+// the semantic green / crimson / amber / blue.
 var ACCENTS=[
   {k:'terracotta',n:'Terracotta',p:'#b45309',p6:'#9a4708',p7:'#7c3a06',rgb:'180,83,9'},
-  {k:'amber',n:'Amber',p:'#d97706',p6:'#b45309',p7:'#92400e',rgb:'217,119,6'},
-  {k:'rose',n:'Rose',p:'#e11d48',p6:'#be123c',p7:'#9f1239',rgb:'225,29,72'},
-  {k:'pink',n:'Pink',p:'#db2777',p6:'#be185d',p7:'#9d174d',rgb:'219,39,119'},
-  {k:'violet',n:'Violet',p:'#7c3aed',p6:'#6d28d9',p7:'#5b21b6',rgb:'124,58,237'},
-  {k:'indigo',n:'Indigo',p:'#6366f1',p6:'#4f46e5',p7:'#4338ca',rgb:'99,102,241'},
-  {k:'blue',n:'Blue',p:'#2563eb',p6:'#1d4ed8',p7:'#1e40af',rgb:'37,99,235'},
-  {k:'cyan',n:'Cyan',p:'#0891b2',p6:'#0e7490',p7:'#155e63',rgb:'8,145,178'},
-  {k:'teal',n:'Teal',p:'#0d9488',p6:'#0f766e',p7:'#115e59',rgb:'13,148,136'},
-  {k:'emerald',n:'Emerald',p:'#059669',p6:'#047857',p7:'#065f46',rgb:'5,150,105'},
-  {k:'green',n:'Green',p:'#16a34a',p6:'#15803d',p7:'#166534',rgb:'22,163,74'},
-  {k:'slate',n:'Slate',p:'#475569',p6:'#334155',p7:'#1e293b',rgb:'71,85,105'}
+  {k:'indigo',n:'Indigo',p:'#8aa4ff',p6:'#7793f2',p7:'#6a86ea',rgb:'138,164,255'},
+  {k:'green',n:'Green',p:'#15803d',p6:'#166534',p7:'#14532d',rgb:'21,128,61'},
+  {k:'crimson',n:'Crimson',p:'#b91c1c',p6:'#991b1b',p7:'#7f1d1d',rgb:'185,28,28'},
+  {k:'amber',n:'Amber',p:'#92400e',p6:'#78350f',p7:'#713f12',rgb:'146,64,14'},
+  {k:'blue',n:'Blue',p:'#1d4ed8',p6:'#1e40af',p7:'#1e3a8a',rgb:'29,78,216'}
 ];
 // Gradient presets for the primary action. '' = solid (just the accent).
 var GRADS=[
@@ -1531,7 +1528,6 @@ function App(props){
           h('span',{className:admin?'badge-admin':'badge-user'},t(admin?'Admin':'Staff'))),
         h('div',{className:'side-tools'},
           h('span',{className:'side-tool'},h(TranslateToggle,null),h('span',{className:'side-lbl'},t('Language'))),
-          h('span',{className:'side-tool'},h(ThemeToggle,null),h('span',{className:'side-lbl'},t('Theme'))),
           h('span',{className:'side-tool'},
             h('button',{className:'theme-toggle',title:'Appearance — colour & theme','aria-label':'Appearance',onClick:function(){setAppearOpen(true);}},ic('palette',16)),
             h('span',{className:'side-lbl'},t('Colours')))),
