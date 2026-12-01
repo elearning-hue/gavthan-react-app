@@ -836,6 +836,70 @@ input,select{border-radius:10px}
 :root[data-theme="dark"] .met{background:var(--surface-2)}
 .panel-h{font-size:13px}
 
+/* ============================================================================
+   Mobile / iPhone layer (<=1023px). Thumb-reachable bottom tab bar, no iOS
+   zoom-on-focus, bigger touch targets, notch/home-bar safe areas.
+   ========================================================================== */
+html,body{overflow-x:hidden}
+
+@media (max-width:1023px){
+  /* iOS Safari zooms the page when a focused field is under 16px — force 16px so
+     tapping an input never zooms the whole UI. */
+  input,select,textarea{font-size:16px}
+
+  /* Nav becomes a fixed bottom tab bar — icon over label, equal columns, within
+     the home-indicator safe area. */
+  .nav{
+    position:fixed;left:0;right:0;bottom:0;z-index:60;
+    display:flex;gap:0;justify-content:space-around;
+    background:var(--surface);border-top:1px solid var(--border);
+    border-radius:0;padding:5px 4px;
+    padding-bottom:calc(5px + env(safe-area-inset-bottom));
+    box-shadow:0 -4px 16px rgba(0,0,0,.06);
+  }
+  :root[data-theme="dark"] .nav{box-shadow:0 -4px 16px rgba(0,0,0,.4)}
+  .nb{
+    flex:1;min-width:0;flex-direction:column;gap:3px;
+    padding:6px 2px;min-height:50px;border-radius:12px;
+    background:none;color:var(--text-3);font-weight:600;
+  }
+  .nb-ic{display:inline-flex}
+  .nb-ic svg{width:21px;height:21px}
+  .nb-tx{font-size:10px;line-height:1}
+  .nb.on{background:var(--primary-tint);color:var(--primary);box-shadow:none}
+  .nb:hover:not(.on){background:none}
+
+  /* Content clears the fixed bar. */
+  .body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+
+  /* Header: logo + account only (nav moved to the bottom). Keep it compact. */
+  .hdr{gap:8px 10px}
+  .hdr-side{gap:8px}
+
+  /* Comfortable touch targets. */
+  .btn{min-height:42px}
+  .xs{min-height:36px;padding:8px 11px}
+  .qb,.mi-pick .qb{width:34px;height:34px}
+  .theme-toggle{width:36px;height:36px}
+  .nb,.btn,.ccard,.mi-pick,.cats button{touch-action:manipulation}
+
+  /* Order/menu rows a touch roomier for tapping. */
+  .mi-pick{padding:14px 12px}
+  .ccard{padding:14px}
+
+  /* Modals use dynamic viewport height + bottom safe area so nothing hides under
+     the home indicator or the URL bar. */
+  .ovl{padding:10px;align-items:flex-end}
+  .modal{max-height:90dvh;border-radius:18px 18px 0 0;margin-bottom:0}
+  .mbody{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+}
+
+/* Narrow phones: let metric/KPI grids relax so figures don't clip. */
+@media (max-width:420px){
+  .metrics{grid-template-columns:repeat(2,1fr)}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+}
+
 /* Respect users who prefer less motion */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}
