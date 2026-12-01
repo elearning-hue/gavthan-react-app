@@ -247,6 +247,51 @@ function applyTheme(t){
 }
 applyTheme(getTheme()); // run at import time to avoid a flash of the wrong theme
 
+// ── Accent & gradient (user-pickable brand colour) ──────────────────────────
+// Material swatches. Each sets the primary accent + its two button shades; tints
+// and the focus ring are derived from the rgb so they always match the hue.
+var ACCENTS=[
+  {k:'terracotta',n:'Terracotta',p:'#b45309',p6:'#9a4708',p7:'#7c3a06',rgb:'180,83,9'},
+  {k:'amber',n:'Amber',p:'#d97706',p6:'#b45309',p7:'#92400e',rgb:'217,119,6'},
+  {k:'rose',n:'Rose',p:'#e11d48',p6:'#be123c',p7:'#9f1239',rgb:'225,29,72'},
+  {k:'pink',n:'Pink',p:'#db2777',p6:'#be185d',p7:'#9d174d',rgb:'219,39,119'},
+  {k:'violet',n:'Violet',p:'#7c3aed',p6:'#6d28d9',p7:'#5b21b6',rgb:'124,58,237'},
+  {k:'indigo',n:'Indigo',p:'#6366f1',p6:'#4f46e5',p7:'#4338ca',rgb:'99,102,241'},
+  {k:'blue',n:'Blue',p:'#2563eb',p6:'#1d4ed8',p7:'#1e40af',rgb:'37,99,235'},
+  {k:'cyan',n:'Cyan',p:'#0891b2',p6:'#0e7490',p7:'#155e63',rgb:'8,145,178'},
+  {k:'teal',n:'Teal',p:'#0d9488',p6:'#0f766e',p7:'#115e59',rgb:'13,148,136'},
+  {k:'emerald',n:'Emerald',p:'#059669',p6:'#047857',p7:'#065f46',rgb:'5,150,105'},
+  {k:'green',n:'Green',p:'#16a34a',p6:'#15803d',p7:'#166534',rgb:'22,163,74'},
+  {k:'slate',n:'Slate',p:'#475569',p6:'#334155',p7:'#1e293b',rgb:'71,85,105'}
+];
+// Gradient presets for the primary action. '' = solid (just the accent).
+var GRADS=[
+  {k:'',n:'Solid',css:''},
+  {k:'sunset',n:'Sunset',css:'linear-gradient(135deg,#f59e0b,#ef4444)'},
+  {k:'ocean',n:'Ocean',css:'linear-gradient(135deg,#0ea5e9,#6366f1)'},
+  {k:'forest',n:'Forest',css:'linear-gradient(135deg,#34d399,#059669)'},
+  {k:'berry',n:'Berry',css:'linear-gradient(135deg,#ec4899,#8b5cf6)'},
+  {k:'mango',n:'Mango',css:'linear-gradient(135deg,#fbbf24,#f97316)'},
+  {k:'dusk',n:'Dusk',css:'linear-gradient(135deg,#6366f1,#ec4899)'}
+];
+function findAccent(k){for(var i=0;i<ACCENTS.length;i++)if(ACCENTS[i].k===k)return ACCENTS[i];return ACCENTS[0];}
+function findGrad(k){for(var i=0;i<GRADS.length;i++)if(GRADS[i].k===k)return GRADS[i];return GRADS[0];}
+function getAccent(){try{return localStorage.getItem('gv-accent')||'terracotta';}catch(e){return 'terracotta';}}
+function getGrad(){try{return localStorage.getItem('gv-grad')||'';}catch(e){return '';}}
+function applyAccent(k){
+  var a=findAccent(k),s=document.documentElement.style;
+  s.setProperty('--primary',a.p);s.setProperty('--primary-600',a.p6);s.setProperty('--primary-700',a.p7);
+  s.setProperty('--primary-rgb',a.rgb);
+  s.setProperty('--primary-tint','rgba('+a.rgb+',.12)');
+  s.setProperty('--primary-tint-2','rgba('+a.rgb+',.24)');
+  s.setProperty('--ring','0 0 0 3px rgba('+a.rgb+',.28)');
+}
+function applyGrad(k){
+  var g=findGrad(k),s=document.documentElement.style;
+  if(g.css)s.setProperty('--accent-grad',g.css);else s.removeProperty('--accent-grad');
+}
+applyAccent(getAccent());applyGrad(getGrad()); // at import, before first paint
+
 function ThemeToggle(){
   var _t=useState(getTheme());var t=_t[0];var setT=_t[1];
   function flip(){
@@ -256,6 +301,43 @@ function ThemeToggle(){
   }
   return h('button',{className:'theme-toggle',title:t==='dark'?'Switch to light mode':'Switch to dark mode',
     'aria-label':'Toggle theme',onClick:flip},t==='dark'?'☀':'☾');
+}
+
+// Appearance picker — theme + accent colour + gradient. Per-device (localStorage),
+// applied instantly to the CSS custom properties.
+function AppearanceModal(props){
+  var _t=useState(getTheme());var theme=_t[0];var setTheme=_t[1];
+  var _a=useState(getAccent());var accent=_a[0];var setAccent=_a[1];
+  var _g=useState(getGrad());var grad=_g[0];var setGrad=_g[1];
+  function pickTheme(nx){try{localStorage.setItem('gh-theme',nx);}catch(e){}applyTheme(nx);setTheme(nx);}
+  function pickAccent(k){try{localStorage.setItem('gv-accent',k);}catch(e){}applyAccent(k);setAccent(k);}
+  function pickGrad(k){try{localStorage.setItem('gv-grad',k);}catch(e){}applyGrad(k);setGrad(k);}
+  return h('div',{className:'ovl',onClick:props.onClose},
+    h('div',{className:'modal',style:{maxWidth:440},onClick:function(e){e.stopPropagation();}},
+      h('div',{className:'mhdr'},
+        h('span',{style:{fontWeight:600,fontSize:14,fontFamily:'var(--font-display)'}},'Appearance'),
+        h('button',{className:'btn xs',onClick:props.onClose},ic('x'))),
+      h('div',{className:'mbody'},
+        h('div',{className:'addbx-lbl'},'Theme'),
+        h('div',{className:'seg'},[['light','Light'],['dark','Dark']].map(function(o){
+          return h('button',{key:o[0],className:'seg-b'+(theme===o[0]?' on':''),onClick:function(){pickTheme(o[0]);}},o[1]);
+        })),
+        h('div',{className:'addbx-lbl',style:{marginTop:16}},'Accent colour'),
+        h('div',{className:'swatches'},ACCENTS.map(function(a){
+          return h('button',{key:a.k,className:'swatch'+(accent===a.k?' on':''),title:a.n,
+            style:{background:a.p},onClick:function(){pickAccent(a.k);}},accent===a.k?ic('check',16):null);
+        })),
+        h('div',{className:'addbx-lbl',style:{marginTop:16}},'Button style'),
+        h('div',{className:'grads'},GRADS.map(function(g){
+          return h('button',{key:g.k||'solid',className:'grad'+(grad===g.k?' on':''),
+            style:{background:g.css||'var(--primary)'},onClick:function(){pickGrad(g.k);}},g.n);
+        })),
+        h('div',{style:{marginTop:18,display:'flex',gap:8,alignItems:'center'}},
+          h('button',{className:'btn btn-a'},btn('check','Primary button')),
+          h('span',{className:'badge-admin'},'Accent'))
+      )
+    )
+  );
 }
 
 // ── Google Translate → Marathi ─────────────────────
@@ -486,7 +568,8 @@ Object.assign(ICON_PATHS,{
   cigarette:['M17 12H3a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h14','M18 8c0-2.5-2-2.5-2-5','M21 16a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1','M22 8c0-2.5-2-2.5-2-5','M7 12v4'],
   utensils:['M2 12h20','M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8','m4 8 16-4','m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8'],
   users:['M20 21a8 8 0 0 0-16 0','M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z'],
-  book:['M4 19.5A2.5 2.5 0 0 1 6.5 17H20','M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z']
+  book:['M4 19.5A2.5 2.5 0 0 1 6.5 17H20','M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z'],
+  palette:['M12 2a10 10 0 1 0 0 20h.5a2 2 0 0 0 1.5-3.35 2 2 0 0 1 1.48-3.4H18a4 4 0 0 0 4-4 10 10 0 0 0-10-9.25Z','M8.5 10.5h.01','M12 7.5h.01','M15.5 10.5h.01','M10 15.5h.01']
 });
 // Sidebar nav glyph per tab.
 var NAV_ICON={orders:'receipt',history:'clock',menu:'book',customers:'users',manager:'barchart',users:'settings',new:'plus'};
@@ -813,6 +896,7 @@ function App(props){
   var _users=useState([]);var users=_users[0];var setUsers=_users[1];
   var _selId=useState(null);var selId=_selId[0];var setSelId=_selId[1];
   var _billId=useState(null);var billId=_billId[0];var setBillId=_billId[1];
+  var _appear=useState(false);var appearOpen=_appear[0];var setAppearOpen=_appear[1];
   // Preview bill number — peeks at lastBillNo+1 from config; only used for unsettled previews
   var _previewBN=useState(null);var previewBillNo=_previewBN[0];var setPreviewBillNo=_previewBN[1];
   var _dbOk=useState(null);var dbOk=_dbOk[0];var setDbOk=_dbOk[1];
@@ -1463,7 +1547,10 @@ function App(props){
           h('span',{className:admin?'badge-admin':'badge-user'},admin?'Admin':'Staff')),
         h('div',{className:'side-tools'},
           h('span',{className:'side-tool'},h(TranslateToggle,null),h('span',{className:'side-lbl'},'Language')),
-          h('span',{className:'side-tool'},h(ThemeToggle,null),h('span',{className:'side-lbl'},'Theme'))),
+          h('span',{className:'side-tool'},h(ThemeToggle,null),h('span',{className:'side-lbl'},'Theme')),
+          h('span',{className:'side-tool'},
+            h('button',{className:'theme-toggle',title:'Appearance — colour & theme','aria-label':'Appearance',onClick:function(){setAppearOpen(true);}},ic('palette',16)),
+            h('span',{className:'side-lbl'},'Colours'))),
         h('button',{className:'btn xs btn-r side-signout',onClick:logout},btn('power','Sign Out'))
       )
     ),
@@ -1484,7 +1571,8 @@ function App(props){
         supa.from('mh_customers').update({phone:ph}).eq('id',billCust.id)
           .then(function(r){if(r.error)showErr(new Error(sbErr(r.error)));else fetchAll();});
       }
-    })
+    }),
+    appearOpen&&h(AppearanceModal,{onClose:function(){setAppearOpen(false);}})
   );
 }
 
