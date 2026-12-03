@@ -108,7 +108,8 @@ body{
   font-size:13px;
   line-height:1.5;
   color:var(--text);
-  background:var(--bg);
+  background:var(--page-grad,var(--bg));
+  background-attachment:fixed;
   -webkit-font-smoothing:antialiased;
   -moz-osx-font-smoothing:grayscale;
   text-rendering:optimizeLegibility;
@@ -784,7 +785,7 @@ body{top:0!important;position:static!important}
   body{padding:0}
   .wrap{
     max-width:none;width:100%;
-    display:block;border-radius:0;box-shadow:none;background:var(--bg);
+    display:block;border-radius:0;box-shadow:none;background:transparent;
   }
   .shell{
     display:grid;

@@ -310,7 +310,7 @@ function setAccentVars(hex){
   s.setProperty('--primary-tint-2','rgba('+rgb+',.24)');
   s.setProperty('--ring','0 0 0 3px rgba('+rgb+',.28)');
 }
-function applyAccent(k){setAccentVars(accentHex(k));document.documentElement.style.removeProperty('--accent-grad');}
+function applyAccent(k){var s=document.documentElement.style;setAccentVars(accentHex(k));s.removeProperty('--accent-grad');s.removeProperty('--page-grad');}
 
 // ── Gradient themes (4-stop, 180°) — applied as the primary-button fill plus a
 // matching solid accent, selectable from the Gradient tab. ──────────────────
@@ -340,7 +340,19 @@ function gradCss(s,deg){return 'linear-gradient('+(deg||180)+'deg,'+s.join(',')+
 function findGradient(k){for(var i=0;i<GRADIENTS.length;i++)if(GRADIENTS[i].k===k)return GRADIENTS[i];return GRADIENTS[0];}
 function getMode(){try{return localStorage.getItem('gv-mode')==='gradient'?'gradient':'colour';}catch(e){return 'colour';}}
 function getGradientKey(){try{return localStorage.getItem('gv-gradient')||'rose';}catch(e){return 'rose';}}
-function applyGradient(k){var g=findGradient(k);setAccentVars(g.a);document.documentElement.style.setProperty('--accent-grad',gradCss(g.s,135));}
+// 60/30/10 — the neutral theme bg stays the 60% main; a soft wash of the gradient's
+// second colour (30%) plus a loud-accent glow (10%) is laid over every page; the
+// loud stop is the accent for buttons, figures and selection. Readable, not a flood.
+function applyGradient(k){
+  var g=findGradient(k),s=document.documentElement.style;
+  var loud=g.a,second=g.s[1];
+  setAccentVars(loud);
+  s.setProperty('--accent-grad',gradCss(g.s,135));
+  s.setProperty('--page-grad',
+    'radial-gradient(1100px 720px at 100% -6%, rgba('+rgbStr(loud)+',.10), transparent 56%),'
+    +'radial-gradient(940px 680px at -6% 106%, rgba('+rgbStr(second)+',.14), transparent 56%),'
+    +'var(--bg)');
+}
 // At import, before first paint:
 if(getMode()==='gradient')applyGradient(getGradientKey());else applyAccent(getAccent());
 
