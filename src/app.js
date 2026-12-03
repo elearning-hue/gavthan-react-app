@@ -301,19 +301,48 @@ function getAccent(){try{return localStorage.getItem('gv-accent')||'terracotta';
 function getCustomHex(){try{return (localStorage.getItem('gv-accent-hex')||'#2563eb').toLowerCase();}catch(e){return '#2563eb';}}
 function getGrad(){try{return localStorage.getItem('gv-grad')||'';}catch(e){return '';}}
 function accentHex(k){return k==='custom'?getCustomHex():findAccent(k).p;}
-function applyAccent(k){
-  var p=accentHex(k),rgb=rgbStr(p),s=document.documentElement.style;
-  s.setProperty('--primary',p);s.setProperty('--primary-600',darken(p,.12));s.setProperty('--primary-700',darken(p,.24));
+// Set the primary accent CSS vars from one hex (shades/tints/ring derived).
+function setAccentVars(hex){
+  var rgb=rgbStr(hex),s=document.documentElement.style;
+  s.setProperty('--primary',hex);s.setProperty('--primary-600',darken(hex,.12));s.setProperty('--primary-700',darken(hex,.24));
   s.setProperty('--primary-rgb',rgb);
   s.setProperty('--primary-tint','rgba('+rgb+',.12)');
   s.setProperty('--primary-tint-2','rgba('+rgb+',.24)');
   s.setProperty('--ring','0 0 0 3px rgba('+rgb+',.28)');
 }
-function applyGrad(k){
-  var g=findGrad(k),s=document.documentElement.style;
-  if(g.css)s.setProperty('--accent-grad',g.css);else s.removeProperty('--accent-grad');
-}
-applyAccent(getAccent());applyGrad(getGrad()); // at import, before first paint
+function applyAccent(k){setAccentVars(accentHex(k));document.documentElement.style.removeProperty('--accent-grad');}
+
+// ── Gradient themes (4-stop, 180°) — applied as the primary-button fill plus a
+// matching solid accent, selectable from the Gradient tab. ──────────────────
+var GRADIENTS=[
+  {k:'rose',n:'Rose',a:'#e0577e',s:['#0b0b1e','#3a2a8c','#e0577e','#ffc58f']},
+  {k:'dusk',n:'Dusk',a:'#6d4ce8',s:['#0d1b4c','#6d4ce8','#ff7a59','#ffd29d']},
+  {k:'sunset',n:'Sunset',a:'#ff6d00',s:['#14002e','#5a189a','#ff6d00','#ffd60a']},
+  {k:'tangerine',n:'Tangerine',a:'#fb6001',s:['#fe4801','#fb6001','#fdae01','#fedb91']},
+  {k:'amber',n:'Amber',a:'#d97706',s:['#691502','#fea403','#feca2b','#f8faee']},
+  {k:'candy',n:'Candy',a:'#a18cd1',s:['#a18cd1','#fbc2eb','#ff9a9e','#fad0c4']},
+  {k:'blush',n:'Blush',a:'#4250d8',s:['#4250d8','#4096e4','#cdd7e0','#fda5f0']},
+  {k:'reef',n:'Reef',a:'#02c4a1',s:['#015c88','#02c4a1','#91e0f7','#f0c0fd']},
+  {k:'lagoon',n:'Lagoon',a:'#0077b6',s:['#03045e','#0077b6','#00b4d8','#caf0f8']},
+  {k:'neon',n:'Neon',a:'#7c3aed',s:['#0a0a12','#7c3aed','#ec4899','#22d3ee']},
+  {k:'ember',n:'Ember',a:'#e11d1d',s:['#5a0104','#fe0102','#fd9503','#fde9d6']},
+  {k:'peach',n:'Peach',a:'#d98a9a',s:['#9d8189','#f4acb7','#ffcad4','#ffe5d9']},
+  {k:'sky',n:'Sky',a:'#2a5ce6',s:['#2a5ce6','#5b83eb','#8eaaf0','#ffffff']},
+  {k:'mint',n:'Mint',a:'#0f9e78',s:['#04140f','#0b3d2e','#2dd4a3','#e6fff7']},
+  {k:'horizon',n:'Horizon',a:'#2f8fd8',s:['#0a0d14','#0c3a78','#2f8fd8','#efc794']},
+  {k:'lime',n:'Lime',a:'#65a30d',s:['#0b0b0b','#1c2a06','#c9f31d','#f6ffd9']},
+  {k:'orchid',n:'Orchid',a:'#b5179e',s:['#704495','#fe2785','#fe687d','#cfd1dd']},
+  {k:'citrus',n:'Citrus',a:'#0278c2',s:['#2b3378','#0278c2','#f0fea6','#ffed03']},
+  {k:'absinthe',n:'Absinthe',a:'#0d9488',s:['#024516','#06d4cb','#d1e77d','#f6cce9']},
+  {k:'ultraviolet',n:'Ultraviolet',a:'#8327ea',s:['#1c023e','#6307ad','#8327ea','#e551c2']}
+];
+function gradCss(s,deg){return 'linear-gradient('+(deg||180)+'deg,'+s.join(',')+')';}
+function findGradient(k){for(var i=0;i<GRADIENTS.length;i++)if(GRADIENTS[i].k===k)return GRADIENTS[i];return GRADIENTS[0];}
+function getMode(){try{return localStorage.getItem('gv-mode')==='gradient'?'gradient':'colour';}catch(e){return 'colour';}}
+function getGradientKey(){try{return localStorage.getItem('gv-gradient')||'rose';}catch(e){return 'rose';}}
+function applyGradient(k){var g=findGradient(k);setAccentVars(g.a);document.documentElement.style.setProperty('--accent-grad',gradCss(g.s,135));}
+// At import, before first paint:
+if(getMode()==='gradient')applyGradient(getGradientKey());else applyAccent(getAccent());
 
 // Theme preference: light | dark | system (system follows the OS, stored as "no key").
 function getThemePref(){try{var v=localStorage.getItem('gh-theme');if(v==='dark'||v==='light')return v;}catch(e){}return 'system';}
@@ -337,15 +366,20 @@ function AppearanceModal(props){
   var _t=useState(getThemePref());var theme=_t[0];var setTheme=_t[1];
   var _a=useState(getAccent());var accent=_a[0];var setAccent=_a[1];
   var _h=useState(getCustomHex());var customHex=_h[0];var setCustomHex=_h[1];
+  var _m=useState(getMode());var mode=_m[0];var setMode=_m[1];
+  var _gk=useState(getGradientKey());var gkey=_gk[0];var setGkey=_gk[1];
+  var _tab=useState(getMode());var tab=_tab[0];var setTab=_tab[1];
   function pickTheme(nx){
     try{if(nx==='system')localStorage.removeItem('gh-theme');else localStorage.setItem('gh-theme',nx);}catch(e){}
     applyTheme(nx==='system'?osTheme():nx);setTheme(nx);
   }
-  function pickAccent(k){try{localStorage.setItem('gv-accent',k);}catch(e){}applyAccent(k);setAccent(k);}
-  function pickCustom(hx){try{localStorage.setItem('gv-accent-hex',hx);localStorage.setItem('gv-accent','custom');}catch(e){}setCustomHex(hx);applyAccent('custom');setAccent('custom');}
+  function pickAccent(k){try{localStorage.setItem('gv-accent',k);localStorage.setItem('gv-mode','colour');}catch(e){}applyAccent(k);setAccent(k);setMode('colour');}
+  function pickCustom(hx){try{localStorage.setItem('gv-accent-hex',hx);localStorage.setItem('gv-accent','custom');localStorage.setItem('gv-mode','colour');}catch(e){}setCustomHex(hx);applyAccent('custom');setAccent('custom');setMode('colour');}
+  function pickGradient(k){try{localStorage.setItem('gv-gradient',k);localStorage.setItem('gv-mode','gradient');}catch(e){}applyGradient(k);setGkey(k);setMode('gradient');}
   function accCard(key,name,hex){
-    return h('button',{key:key,className:'acc-card'+(accent===key?' on':''),onClick:function(){key==='custom'?pickAccent('custom'):pickAccent(key);}},
-      h('span',{className:'acc-pie',style:{background:pieCss(hex)}}, accent===key?h('span',{className:'acc-ck'},ic('check',13)):null),
+    var on=mode==='colour'&&accent===key;
+    return h('button',{key:key,className:'acc-card'+(on?' on':''),onClick:function(){pickAccent(key);}},
+      h('span',{className:'acc-pie',style:{background:pieCss(hex)}}, on?h('span',{className:'acc-ck'},ic('check',13)):null),
       h('span',{className:'acc-nm'},t(name)));
   }
   return h('div',{className:'ovl',onClick:props.onClose},
@@ -365,17 +399,28 @@ function AppearanceModal(props){
         h('div',{className:'seg'},[['light','Light'],['dark','Dark'],['system','System']].map(function(o){
           return h('button',{key:o[0],className:'seg-b'+(theme===o[0]?' on':''),onClick:function(){pickTheme(o[0]);}},t(o[1]));
         })),
-        h('div',{className:'addbx-lbl',style:{marginTop:16}},t('Colour scheme')),
-        h('div',{className:'acc-grid'},ACCENTS.map(function(a){return accCard(a.k,a.n,a.p);})),
-        // Custom colour — the full Material grid, always visible. Tapping a swatch
-        // builds the whole scheme from it.
-        h('div',{className:'addbx-lbl',style:{marginTop:16}},t('Custom colour')),
-        h('div',{className:'muted',style:{fontSize:11,margin:'0 0 8px'}},t('Tap a colour to build the scheme.')),
-        h('div',{className:'mat-grid'},MATERIAL.map(function(hx){
-          var on=accent==='custom'&&customHex===hx;
-          return h('button',{key:hx,className:'mat'+(on?' on':''),style:{background:hx},title:hx,
-            onClick:function(){pickCustom(hx);}}, on?ic('check',13):null);
-        }))
+        // Colour / Gradient tabs
+        h('div',{className:'seg',style:{marginTop:16}},[['colour','Colour'],['gradient','Gradient']].map(function(o){
+          return h('button',{key:o[0],className:'seg-b'+(tab===o[0]?' on':''),onClick:function(){setTab(o[0]);}},t(o[1]));
+        })),
+        tab==='colour'&&h('div',null,
+          h('div',{className:'addbx-lbl',style:{marginTop:14}},t('Colour scheme')),
+          h('div',{className:'acc-grid'},ACCENTS.map(function(a){return accCard(a.k,a.n,a.p);})),
+          h('div',{className:'addbx-lbl',style:{marginTop:16}},t('Custom colour')),
+          h('div',{className:'muted',style:{fontSize:11,margin:'0 0 8px'}},t('Tap a colour to build the scheme.')),
+          h('div',{className:'mat-grid'},MATERIAL.map(function(hx){
+            var on=mode==='colour'&&accent==='custom'&&customHex===hx;
+            return h('button',{key:hx,className:'mat'+(on?' on':''),style:{background:hx},title:hx,
+              onClick:function(){pickCustom(hx);}}, on?ic('check',13):null);
+          }))),
+        tab==='gradient'&&h('div',null,
+          h('div',{className:'addbx-lbl',style:{marginTop:14}},t('Gradient')),
+          h('div',{className:'grad-grid'},GRADIENTS.map(function(g){
+            var on=mode==='gradient'&&gkey===g.k;
+            return h('button',{key:g.k,className:'grad-card'+(on?' on':''),onClick:function(){pickGradient(g.k);}},
+              h('span',{className:'grad-prev',style:{background:gradCss(g.s,180)}}, on?h('span',{className:'acc-ck'},ic('check',14)):null),
+              h('span',{className:'acc-nm'},g.n));
+          })))
       )
     )
   );
@@ -394,7 +439,7 @@ var MR={
   'Orders':'ऑर्डर','History':'इतिहास','Menu':'मेनू','Cust':'ग्राहक','Customers':'ग्राहक','Manager':'व्यवस्थापक','Config':'सेटिंग्ज',
   // Account / appearance
   'Language':'भाषा','Theme':'थीम','Colours':'रंग','Appearance':'स्वरूप','Admin':'अ‍ॅडमिन','Staff':'कर्मचारी',
-  'Light':'उजळ','Dark':'गडद','System':'सिस्टम','Accent colour':'ठळक रंग','Colour scheme':'रंगसंगती','Custom colour':'स्वतःची रंगसंगती','Custom':'स्वतःची','Tap a colour to build the scheme.':'रंग दाबा, त्यावरून रंगसंगती तयार होते.','Primary button':'मुख्य बटण','Accent':'ठळक','Sign Out':'साइन आउट',
+  'Light':'उजळ','Dark':'गडद','System':'सिस्टम','Accent colour':'ठळक रंग','Colour':'रंग','Gradient':'ग्रेडियंट','Colour scheme':'रंगसंगती','Custom colour':'स्वतःची रंगसंगती','Custom':'स्वतःची','Tap a colour to build the scheme.':'रंग दाबा, त्यावरून रंगसंगती तयार होते.','Primary button':'मुख्य बटण','Accent':'ठळक','Sign Out':'साइन आउट',
   // Login
   'Mobile number':'मोबाइल नंबर','Password':'पासवर्ड','Your password':'तुमचा पासवर्ड','Sign in':'साइन इन','Signing in…':'साइन इन करत आहे…',
   'Use email instead':'त्याऐवजी ईमेल वापरा','Use mobile number instead':'त्याऐवजी मोबाइल नंबर वापरा','Forgot password?':'पासवर्ड विसरलात?',
