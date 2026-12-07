@@ -19,13 +19,16 @@
   --text-2:#646b78;
   --text-3:#9aa0ad;
 
-  /* Brand — terracotta/amber, already pervasive in the app's inline styles */
-  --primary:#b45309;
-  --primary-600:#9a4708;
-  --primary-700:#7c3a06;
+  /* Brand — terracotta/amber, calibrated dynamically in OKLCH */
+  --primary:#c2591b;
+  --primary-600:#a64912;
+  --primary-700:#87380b;
+  --primary-ink:#9a4708;
+  --primary-ink-rgb:154,71,8;
+  --on-primary:#ffffff;
   --primary-tint:#fbf2e3;
   --primary-tint-2:#f6e7d0;
-  --primary-rgb:180,83,9;
+  --primary-rgb:194,89,27;
 
   /* Semantic */
   --green:#15803d;  --green-bg:#eaf6ee;  --green-border:#c2e6cd;
@@ -37,16 +40,16 @@
   --radius:14px;
   --radius-sm:9px;
   --radius-lg:20px;
-  --shadow-sm:0 1px 2px rgba(17,24,39,.04), 0 1px 3px rgba(17,24,39,.05);
-  --shadow:0 2px 6px rgba(17,24,39,.05), 0 8px 20px rgba(17,24,39,.06);
-  --shadow-lg:0 18px 48px rgba(17,24,39,.16);
-  --ring:0 0 0 3px rgba(180,83,9,.18);
+  --shadow-sm:0 1px 2px rgba(15,23,42,.04), 0 1px 3px rgba(15,23,42,.05);
+  --shadow:0 3px 10px rgba(15,23,42,.05), 0 10px 26px rgba(15,23,42,.06);
+  --shadow-lg:0 20px 52px rgba(15,23,42,.15);
+  --ring:0 0 0 3px rgba(194,89,27,.20);
 
   /* Frosted "liquid glass" surfaces */
-  --glass:rgba(255,255,255,.72);
-  --glass-2:rgba(255,255,255,.55);
-  --glass-border:rgba(255,255,255,.6);
-  --glass-blur:saturate(1.7) blur(14px);
+  --glass:rgba(255,255,255,.78);
+  --glass-2:rgba(255,255,255,.58);
+  --glass-border:rgba(255,255,255,.65);
+  --glass-blur:saturate(1.8) blur(18px);
 
   --hdr-h:54px;
 
@@ -75,8 +78,11 @@
   --text-3:#71717a;
 
   --primary:#8aa4ff;
-  --primary-600:#7793f2;
+  --primary-600:#9cb3ff;
   --primary-700:#6a86ea;
+  --primary-ink:#9eb4ff;
+  --primary-ink-rgb:158,180,255;
+  --on-primary:#090d16;
   --primary-tint:#1a2138;
   --primary-tint-2:#232c48;
   --primary-rgb:138,164,255;
@@ -108,13 +114,14 @@ body{
   font-size:13px;
   line-height:1.5;
   color:var(--text);
-  background:var(--bg);
+  background:var(--page-grad,var(--bg));
+  background-attachment:fixed;
   -webkit-font-smoothing:antialiased;
   -moz-osx-font-smoothing:grayscale;
   text-rendering:optimizeLegibility;
 }
 
-::selection{background:var(--primary-tint-2);color:var(--primary-700)}
+::selection{background:var(--primary-tint-2);color:var(--primary-ink)}
 
 /* Slimmer, warmer scrollbars */
 *{scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent}
@@ -140,7 +147,9 @@ body{
 }
 
 .hdr{
-  background:var(--surface);
+  background:var(--glass);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
   border-bottom:1px solid var(--border);
   padding:9px 14px;
   padding-top:max(9px,env(safe-area-inset-top));
@@ -156,7 +165,7 @@ body{
 
 .logo{font-size:17px;font-weight:600;letter-spacing:-.02em}
 .logo em{
-  color:var(--primary);
+  color:var(--primary-ink);
   font-style:normal;
 }
 
@@ -239,8 +248,17 @@ select{appearance:none;-webkit-appearance:none;
 .btn:focus-visible{outline:none;box-shadow:var(--ring)}
 .btn:disabled{opacity:.55;cursor:not-allowed}
 
-.btn-a{background:var(--accent-grad,var(--primary))!important;color:#fff!important;border-color:transparent!important;box-shadow:0 1px 2px rgba(var(--primary-rgb),.3)}
-.btn-a:hover{filter:brightness(.96);background:var(--accent-grad,var(--primary-600))!important}
+.btn-a{
+  background:var(--accent-grad,linear-gradient(180deg,var(--primary),var(--primary-600)))!important;
+  color:var(--on-primary,#fff)!important;
+  border:1px solid rgba(255,255,255,.16)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 2px 8px rgba(var(--primary-rgb),.26);
+}
+.btn-a:hover{
+  filter:brightness(1.04);
+  background:var(--accent-grad,linear-gradient(180deg,var(--primary),var(--primary-600)))!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.26), 0 4px 14px rgba(var(--primary-rgb),.32);
+}
 .btn-r{background:var(--red-bg)!important;color:var(--red)!important;border-color:var(--red-border)!important}
 .btn-r:hover{background:#fbdcdc!important}
 .btn-g{background:var(--green-bg)!important;color:var(--green)!important;border-color:var(--green-border)!important}
@@ -273,10 +291,10 @@ select{appearance:none;-webkit-appearance:none;
 .qb-add{
   background:var(--primary-tint);
   border:1.5px solid var(--primary);
-  color:var(--primary);
+  color:var(--primary-ink);
   font-weight:600;
 }
-.qb-add:hover{background:var(--primary);border-color:var(--primary);color:#fff}
+.qb-add:hover{background:var(--primary);border-color:var(--primary);color:var(--on-primary,#fff)}
 
 /* Menu picker rows in the order tab — clean white list, spacious, 1px separators */
 .mi-pick{
@@ -294,7 +312,7 @@ select{appearance:none;-webkit-appearance:none;
 /* In-order indicator — soft green tint instead of a thick accent border */
 .mi-pick.in{background:var(--green-bg)}
 .mi-pick .mi-name{flex:1;min-width:0;font-weight:600;font-size:13px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mi-pick .mi-price{font-weight:600;font-size:13px;color:var(--primary);background:var(--primary-tint);border:1px solid var(--primary-tint-2);border-radius:14px;padding:3px 10px;flex-shrink:0}
+.mi-pick .mi-price{font-weight:600;font-size:13px;color:var(--primary-ink);background:var(--primary-tint);border:1px solid var(--primary-tint-2);border-radius:14px;padding:3px 10px;flex-shrink:0}
 .mi-pick .qb{width:30px;height:30px;font-size:16px;font-weight:700}
 .mi-pick .mi-qty{min-width:20px;text-align:center;font-weight:600;color:var(--green)}
 
@@ -310,27 +328,26 @@ select{appearance:none;-webkit-appearance:none;
   -webkit-tap-highlight-color:transparent;
 }
 .cats button:hover{background:var(--surface-2);color:var(--text)}
-/* Active category — minimalist soft tint + colored accent glow (no solid block) */
+/* Active category — minimalist soft tint + hue-matched accent ring */
 .cats button.on{
   background:var(--primary-tint);
-  color:var(--primary);
-  border-color:var(--primary);
+  color:var(--primary-ink);
+  border-color:rgba(var(--primary-rgb),.45);
   font-weight:700;
-  box-shadow:0 0 0 3px rgba(180,83,9,.12);
+  box-shadow:0 0 0 3px rgba(var(--primary-rgb),.12);
 }
 
 .ccard{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:11px 12px;margin-bottom:7px;cursor:pointer;transition:border-color .15s,box-shadow .15s,background .15s}
 .ccard:hover{border-color:var(--primary);box-shadow:var(--shadow-sm)}
-/* Selected/expanded order — clean white surface marked by a primary outline +
-   soft selection glow (was a warm cream fill that clashed with the revamp). */
-.ccard.sel{border-color:var(--primary);background:var(--surface);box-shadow:0 0 0 3px rgba(180,83,9,.12), var(--shadow)}
+/* Selected/expanded order — clean surface marked by a primary outline + hue-matched glow */
+.ccard.sel{border-color:var(--primary);background:var(--surface);box-shadow:0 0 0 3px rgba(var(--primary-rgb),.14), var(--shadow)}
 /* The expanded panel is tall — keep it planted (no spatial hover-lift / bounce). */
-.ccard.sel:hover,.ccard.sel:active{transform:none;box-shadow:0 0 0 3px rgba(180,83,9,.12), var(--shadow)}
+.ccard.sel:hover,.ccard.sel:active{transform:none;box-shadow:0 0 0 3px rgba(var(--primary-rgb),.14), var(--shadow)}
 
 .tag-s{background:var(--green-bg);color:var(--green);padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700}
-.tag-a{background:var(--primary-tint);color:#7c3a06;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700}
+.tag-a{background:var(--primary-tint);color:var(--primary-ink);border:1px solid var(--primary-tint-2);padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700}
 
-.badge-admin{background:var(--primary-tint);color:#5b2c04;font-size:10px;padding:3px 9px;border-radius:20px;font-weight:700}
+.badge-admin{background:var(--primary-tint);color:var(--primary-ink);border:1px solid var(--primary-tint-2);font-size:10px;padding:3px 9px;border-radius:20px;font-weight:700}
 .badge-user{background:var(--blue-bg);color:var(--blue);font-size:10px;padding:3px 9px;border-radius:20px;font-weight:700}
 .badge-off{background:var(--surface-3);color:var(--text-2);font-size:10px;padding:3px 9px;border-radius:20px;font-weight:700}
 
@@ -375,31 +392,46 @@ select{appearance:none;-webkit-appearance:none;
 .editrow{background:var(--blue-bg);border:1px solid var(--blue-border);border-radius:9px;padding:9px;margin-bottom:5px}
 
 /* ── Login ──────────────────────────────────────────────────────────────── */
-/* Pre-auth screens (login / setup / reset / error) are theme-adaptive — light on
-   the light theme, dark on the dark theme — so they match the surrounding page.
-   Accent follows --primary (terracotta in light, indigo in dark). */
+/* Pre-auth screens adapt to the active light/dark theme + OKLCH palette/mesh. */
 .login-wrap{
+  position:relative;
   min-height:100vh;min-height:100dvh;
   display:flex;align-items:center;justify-content:center;
-  /* Quiet chrome: a single faint neutral lift, no colored wash behind the card. */
-  background:
-    radial-gradient(680px 380px at 50% -8%, var(--surface-2), transparent 70%),
-    var(--bg);
+  background:var(--page-grad,var(--bg));
+  background-attachment:fixed;
   padding:24px;
   color:var(--text);
 }
-/* Framed like a post-login dashboard window: same 480px max-width + surface +
-   hairline ring, sitting on the page background (not a full-viewport field). */
+.login-appear-btn{
+  position:fixed;
+  top:max(14px,env(safe-area-inset-top));
+  right:16px;
+  z-index:20;
+  display:inline-flex;align-items:center;gap:7px;
+  padding:8px 13px;border-radius:999px;
+  background:var(--glass);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:1px solid var(--border-strong);
+  color:var(--text);
+  font-family:inherit;font-size:12px;font-weight:600;
+  cursor:pointer;
+  box-shadow:var(--shadow-sm);
+  transition:border-color .15s,color .15s,box-shadow .15s,transform .12s;
+}
+.login-appear-btn:hover{border-color:var(--primary);color:var(--primary-ink);box-shadow:var(--shadow);transform:translateY(-1px)}
+/* Framed like a post-login dashboard window: same 480px max-width + frosted surface +
+   hairline ring, sitting on the ambient canvas. */
 .login-box{
-  background:var(--surface);
-  border-radius:16px;
+  background:var(--glass);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border-radius:18px;
   padding:34px 30px;
   width:100%;max-width:480px;
-  box-shadow:0 0 0 1px var(--border), var(--shadow-lg);
+  box-shadow:0 0 0 1px var(--border-strong), var(--shadow-lg);
 }
 .login-logo{text-align:center;font-size:28px;font-weight:600;margin-bottom:6px;letter-spacing:-.02em;color:var(--text)}
 /* Solid wordmark — no gradient-text. The name carries the brand, flat. */
-.login-logo em{color:var(--primary);font-style:normal}
+.login-logo em{color:var(--primary-ink);font-style:normal}
 .login-sub{text-align:center;font-size:13px;color:var(--text-2);margin-bottom:26px}
 .fld{margin-bottom:15px}
 .fld label{display:block;font-size:12px;font-weight:500;color:var(--text-2);margin-bottom:6px}
@@ -415,8 +447,8 @@ select{appearance:none;-webkit-appearance:none;
 .pw-toggle:hover{color:var(--text)}
 .pw-toggle:focus-visible{outline:none;color:var(--primary);box-shadow:var(--ring);border-radius:8px}
 .login-box .btn-a{min-height:46px;font-size:13px}
-.login-link{color:var(--primary);cursor:pointer;font-weight:600;transition:color .15s}
-.login-link:hover{color:var(--primary-600)}
+.login-link{color:var(--primary-ink);cursor:pointer;font-weight:600;transition:color .15s}
+.login-link:hover{color:var(--primary)}
 .login-foot{text-align:center;font-size:11.5px;color:var(--text-3)}
 
 /* ── Login hero: form beside a printed-receipt moment ─────────────────────── */
@@ -569,10 +601,10 @@ body{top:0!important;position:static!important}
 .gauge-wrap{position:relative;width:200px;height:200px;display:flex;align-items:center;justify-content:center}
 .gauge-svg{position:absolute;inset:0;transform:rotate(135deg);transform-origin:center}
 .gauge-arc-bg{fill:none;stroke:var(--surface-3);stroke-linecap:round}
-.gauge-arc-fg{fill:none;stroke:var(--primary);stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
+.gauge-arc-fg{fill:none;stroke:url(#gaugeGrad);stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
 .gauge-center{position:relative;text-align:center;z-index:1}
 .gauge-cap{font-size:11px;font-weight:500;color:var(--text-3)}
-.gauge-val{font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1.05;margin-top:3px}
+.gauge-val{font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1.05;margin-top:3px;color:var(--primary-ink)}
 .gauge-sub{font-size:11px;color:var(--text-2);margin-top:4px}
 
 /* KPI grid */
@@ -604,12 +636,12 @@ body{top:0!important;position:static!important}
 .bar-col{flex:1;height:100%;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
 .bar-track{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}
 .bar-fill{
-  width:74%;max-width:30px;border-radius:6px 6px 3px 3px;
+  width:74%;max-width:30px;border-radius:7px 7px 3px 3px;
   background:linear-gradient(180deg,var(--primary),var(--primary-700));
   min-height:3px;transition:height .7s cubic-bezier(.2,.8,.2,1);
-  box-shadow:0 2px 6px rgba(0,0,0,.25);
+  box-shadow:0 3px 10px rgba(var(--primary-rgb),.22);
 }
-.bar-col.peak .bar-fill{background:linear-gradient(180deg,#22c55e,#15803d);box-shadow:0 2px 6px rgba(21,128,61,.3)}
+.bar-col.peak .bar-fill{background:linear-gradient(180deg,#22c55e,#15803d);box-shadow:0 3px 10px rgba(21,128,61,.28)}
 .bar-x{font-size:9px;color:var(--text-3);white-space:nowrap}
 .bar-v{font-size:9px;font-weight:700;color:var(--text-2)}
 
@@ -617,7 +649,7 @@ body{top:0!important;position:static!important}
 .rank{display:flex;flex-direction:column;gap:9px}
 .rank-row{display:flex;align-items:center;gap:9px}
 .rank-rank{width:20px;height:20px;flex-shrink:0;border-radius:50%;background:var(--surface-3);color:var(--text-2);font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center}
-.rank-row:nth-child(1) .rank-rank{background:var(--primary);color:#fff}
+.rank-row:nth-child(1) .rank-rank{background:var(--primary);color:var(--on-primary,#fff)}
 .rank-main{flex:1;min-width:0}
 .rank-name{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
 .rank-bar{height:5px;border-radius:5px;background:var(--surface-3);margin-top:5px;overflow:hidden}
@@ -668,16 +700,8 @@ body{top:0!important;position:static!important}
    gated behind hover + prefers-reduced-motion so it stays calm on touch.
    ========================================================================== */
 
-/* Dark mode: neutralise the remaining hard-coded orange accents (spatial glows,
-   primary-button text, primary-tint badges) so the app has NO orange in dark. */
-:root[data-theme="dark"] .btn-a{color:#0d1220!important;box-shadow:0 2px 10px rgba(var(--primary-rgb),.22)!important}
-:root[data-theme="dark"] .btn-a:hover{box-shadow:0 8px 20px rgba(var(--primary-rgb),.30)!important}
-:root[data-theme="dark"] .cats button.on{box-shadow:0 0 0 3px rgba(138,164,255,.16)}
-:root[data-theme="dark"] .ccard.sel,
-:root[data-theme="dark"] .ccard.sel:hover,
-:root[data-theme="dark"] .ccard.sel:active{box-shadow:0 0 0 3px rgba(138,164,255,.16), var(--shadow)}
-:root[data-theme="dark"] .badge-admin,
-:root[data-theme="dark"] .tag-a{color:var(--primary)}
+/* Contrast & selection rings are handled dynamically by the OKLCH engine via
+   --on-primary, --primary-ink, and --primary-rgb, so no static overrides needed. */
 
 /* The app shell reads as one floating pane on wider screens. */
 @media (min-width:520px){
@@ -694,8 +718,15 @@ body{top:0!important;position:static!important}
   .card:hover,.met:hover,.ccard:hover{box-shadow:var(--shadow);border-color:var(--border-strong)}
 }
 
-.ovl{backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
-.modal{box-shadow:var(--shadow-lg), 0 0 0 1px var(--border)}
+.ovl{
+  background:rgba(8,10,16,.48);
+  backdrop-filter:blur(8px) saturate(1.4);
+  -webkit-backdrop-filter:blur(8px) saturate(1.4);
+}
+.modal{
+  border:1px solid var(--border-strong);
+  box-shadow:var(--shadow-lg), inset 0 1px 0 rgba(255,255,255,.08);
+}
 
 @media (prefers-reduced-motion:reduce){
   .card,.met,.ccard,.btn-a{transition:none}
@@ -722,44 +753,107 @@ body{top:0!important;position:static!important}
   font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
 .kpi-v,.mv,.gauge-val{letter-spacing:-.01em}
 
-/* ── Appearance picker controls ──────────────────────────────────────────── */
-.seg{display:flex;gap:4px;background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:3px}
-.seg-b{flex:1;padding:8px 10px;border:none;background:none;border-radius:8px;font-size:13px;font-weight:600;color:var(--text-2);cursor:pointer;font-family:inherit;transition:background .15s,color .15s}
-.seg-b.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm)}
-/* Live preview block */
-.appear-prev{background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:14px}
-.appear-prev-l{font-size:11px;color:var(--text-2)}
-.appear-prev-v{font-family:var(--font-mono);font-weight:600;font-size:24px;letter-spacing:-.01em;margin-top:2px;color:var(--primary)}
-/* Accent theme cards — a four-tone "pie" + name */
-.acc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.acc-card{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border-radius:13px;border:1.5px solid var(--border);background:var(--surface-2);cursor:pointer;transition:border-color .15s,background .15s}
-.acc-card:hover{border-color:var(--border-strong)}
-.acc-card.on{border-color:var(--primary);background:var(--primary-tint)}
-.acc-pie{position:relative;width:42px;height:42px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
-.acc-ck{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+/* ── Appearance picker studio (2026 contemporary) ──────────────────────── */
+.appear-hdr-ic{
+  width:26px;height:26px;border-radius:8px;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--primary-tint);color:var(--primary-ink);
+  border:1px solid var(--primary-tint-2);
+}
+.seg{display:flex;gap:4px;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:3px}
+.seg-b{
+  flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:8px 10px;border:none;background:none;border-radius:9px;
+  font-size:12.5px;font-weight:600;color:var(--text-2);cursor:pointer;font-family:inherit;
+  transition:background .15s,color .15s,box-shadow .15s;
+}
+.seg-b:hover:not(.on){color:var(--text)}
+.seg-b.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm), inset 0 0 0 1px var(--border)}
+/* Live stage preview — renders the real page wash + frosted card + contrast tokens */
+.appear-prev{
+  background:var(--page-grad,var(--bg));
+  border:1px solid var(--border-strong);
+  border-radius:16px;padding:12px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
+}
+.appear-prev-card{
+  background:var(--glass);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--border);
+  border-radius:13px;padding:13px 14px;
+  box-shadow:var(--shadow-sm);
+}
+.appear-prev-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.appear-prev-l{font-size:11px;font-weight:500;color:var(--text-2)}
+.appear-prev-chip{
+  font-size:10.5px;font-weight:600;padding:2px 9px;border-radius:999px;
+  background:var(--primary-tint);color:var(--primary-ink);
+  border:1px solid var(--primary-tint-2);
+}
+.appear-prev-v{font-family:var(--font-mono);font-weight:600;font-size:24px;letter-spacing:-.02em;margin-top:3px;color:var(--primary-ink)}
+.appear-prev-pill{
+  margin-left:auto;font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;
+  background:var(--primary-tint);color:var(--primary-ink);
+  border:1px solid rgba(var(--primary-rgb),.32);
+}
+/* Accent theme cards — spatial 3D tone orb + name */
+.acc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.acc-card{
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  padding:11px 6px;border-radius:14px;
+  border:1px solid var(--border);background:var(--surface-2);
+  cursor:pointer;transition:border-color .15s,background .15s,transform .12s,box-shadow .15s;
+}
+.acc-card:hover{border-color:var(--border-strong);transform:translateY(-1px)}
+.acc-card.on{border-color:var(--primary);background:var(--primary-tint);box-shadow:0 0 0 2px rgba(var(--primary-rgb),.18)}
+.acc-orb{
+  position:relative;width:38px;height:38px;border-radius:50%;
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.48), inset 0 -2px 4px rgba(0,0,0,.22), 0 3px 10px rgba(0,0,0,.14);
+}
+.acc-ck{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
 .acc-nm{font-size:11.5px;font-weight:600;color:var(--text)}
-/* Gradient theme cards — a tall 180° preview + name */
+/* Aurora mesh gradient theme cards */
 .grad-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.grad-card{display:flex;flex-direction:column;gap:7px;padding:7px;border-radius:13px;border:1.5px solid var(--border);background:var(--surface-2);cursor:pointer;transition:border-color .15s}
-.grad-card:hover{border-color:var(--border-strong)}
-.grad-card.on{border-color:var(--primary);background:var(--primary-tint)}
-.grad-prev{position:relative;width:100%;height:58px;border-radius:9px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.grad-card{
+  display:flex;flex-direction:column;gap:7px;padding:6px;border-radius:14px;
+  border:1px solid var(--border);background:var(--surface-2);
+  cursor:pointer;transition:border-color .15s,background .15s,transform .12s,box-shadow .15s;
+}
+.grad-card:hover{border-color:var(--border-strong);transform:translateY(-1px)}
+.grad-card.on{border-color:var(--primary);background:var(--primary-tint);box-shadow:0 0 0 2px rgba(var(--primary-rgb),.18)}
+.grad-prev{
+  position:relative;width:100%;height:56px;border-radius:10px;overflow:hidden;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 0 1px rgba(0,0,0,.10);
+}
 .grad-prev .acc-ck{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 .grad-card .acc-nm{text-align:center}
-/* Custom Material grid */
-.mat-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
-.mat{aspect-ratio:1;border-radius:9px;border:2px solid transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);transition:transform .08s}
-.mat:hover{transform:scale(1.08)}
-.mat.on{border-color:var(--text)}
-.grads{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.grad{padding:12px 8px;border-radius:11px;border:2px solid transparent;cursor:pointer;color:#fff;font-size:11px;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.35);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);transition:transform .1s}
-.grad:hover{transform:translateY(-1px)}
-.grad.on{border-color:var(--text)}
+/* Custom colour studio — hex pill + 12 perceptual spectrum orbs */
+.appear-custom-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;margin-bottom:10px}
+.color-pick-pill{
+  position:relative;display:inline-flex;align-items:center;gap:7px;
+  padding:5px 10px 5px 7px;border-radius:999px;
+  background:var(--surface-2);border:1px solid var(--border-strong);
+  cursor:pointer;flex-shrink:0;transition:border-color .15s,box-shadow .15s;
+}
+.color-pick-pill:hover{border-color:var(--primary)}
+.color-pick-pill.on{border-color:var(--primary);background:var(--primary-tint);box-shadow:0 0 0 2px rgba(var(--primary-rgb),.16)}
+.color-pick-dot{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.18);box-shadow:inset 0 1px 1px rgba(255,255,255,.35)}
+.color-pick-hex{font-family:var(--font-mono);font-size:11px;font-weight:600;color:var(--text)}
+.color-pick-pill input[type="color"]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;min-height:0;border:none;padding:0}
+.mat-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.mat{
+  aspect-ratio:1;border-radius:50%;border:2px solid transparent;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.38), 0 2px 6px rgba(0,0,0,.12);
+  transition:transform .14s cubic-bezier(.2,.8,.2,1),box-shadow .15s;
+}
+.mat:hover{transform:scale(1.1)}
+.mat.on{border-color:var(--surface);box-shadow:0 0 0 2.5px var(--text), 0 4px 12px rgba(0,0,0,.22);transform:scale(1.06)}
 
 /* ── Nav rows: an icon + label, compact pill on mobile, full rows in the sidebar ── */
 .nb{display:inline-flex;align-items:center;gap:7px}
 .nb-ic{display:none;align-items:center;color:var(--text-3);flex-shrink:0}
-.nb.on .nb-ic{color:var(--primary)}
+.nb.on .nb-ic{color:var(--primary-ink)}
 .nb-ic svg{width:17px;height:17px}
 
 /* ── Header side group (account, toggles, sign-out) ──────────────────────── */
@@ -784,7 +878,7 @@ body{top:0!important;position:static!important}
   body{padding:0}
   .wrap{
     max-width:none;width:100%;
-    display:block;border-radius:0;box-shadow:none;background:var(--bg);
+    display:block;border-radius:0;box-shadow:none;background:transparent;
   }
   .shell{
     display:grid;
@@ -802,7 +896,8 @@ body{top:0!important;position:static!important}
     padding:22px 16px;
     border-bottom:none;border-right:1px solid var(--border);
     border-radius:0;
-    background:var(--surface);
+    background:var(--glass);
+    backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
     overflow-y:auto;
   }
   .logo{font-size:24px;padding:4px 8px 2px}
@@ -817,7 +912,7 @@ body{top:0!important;position:static!important}
     padding:9px 12px;border-radius:10px;font-size:13px;gap:11px;
   }
   .nb-ic{display:inline-flex}
-  .nb.on{box-shadow:none;background:var(--primary-tint);color:var(--primary)}
+  .nb.on{box-shadow:inset 0 0 0 1px rgba(var(--primary-rgb),.20);background:var(--primary-tint);color:var(--primary-ink)}
   .nb:hover:not(.on){background:var(--surface-2)}
 
   /* Account block pinned to the bottom of the rail, stacked and tidy. */
@@ -887,10 +982,12 @@ html,body{overflow-x:hidden}
   .nav{
     position:fixed;left:0;right:0;bottom:0;z-index:60;
     display:flex;gap:0;justify-content:space-around;
-    background:var(--surface);border-top:1px solid var(--border);
+    background:var(--glass);
+    backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+    border-top:1px solid var(--border);
     border-radius:0;padding:5px 4px;
     padding-bottom:calc(5px + env(safe-area-inset-bottom));
-    box-shadow:0 -4px 16px rgba(0,0,0,.06);
+    box-shadow:0 -4px 20px rgba(0,0,0,.07);
   }
   :root[data-theme="dark"] .nav{box-shadow:0 -4px 16px rgba(0,0,0,.4)}
   .nb{
@@ -901,7 +998,7 @@ html,body{overflow-x:hidden}
   .nb-ic{display:inline-flex}
   .nb-ic svg{width:21px;height:21px}
   .nb-tx{font-size:10px;line-height:1}
-  .nb.on{background:var(--primary-tint);color:var(--primary);box-shadow:none}
+  .nb.on{background:var(--primary-tint);color:var(--primary-ink);box-shadow:none}
   .nb:hover:not(.on){background:none}
 
   /* Content clears the fixed bar. */
