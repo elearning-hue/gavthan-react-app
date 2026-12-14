@@ -1785,10 +1785,10 @@ function App(props){
 // ── BOTTOM TAB BAR (phones/tablets) ────────────────
 // Thin React wrapper; the bar and its animation live in notch-bar.js.
 var BAR_TABS={
-  orders:{icon:'receipt',accent:'#c2410c'},
-  history:{icon:'history',accent:'#1d4ed8'},
-  menu:{icon:'menu',accent:'#15803d'},
-  settings:{icon:'settings',accent:'#6d28d9'}
+  orders:{icon:'receipt'},
+  history:{icon:'history'},
+  menu:{icon:'menu'},
+  settings:{icon:'settings'}
 };
 function NotchBar(props){
   var host=React.useRef(null),bar=React.useRef(null),live=React.useRef(props);

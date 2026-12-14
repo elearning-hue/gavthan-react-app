@@ -1018,12 +1018,13 @@ html,body{overflow-x:hidden}
 /* Floating-notch tab bar. Drawn on a canvas by notch-bar.js; 56px of it is headroom for
    the circle, 64px is the bar, the rest fills the home-indicator area. */
 .notchbar{
-  --nb-bar:#ffffff;--nb-ink:#5f6675;--nb-line:rgba(255,255,255,.9);--nb-shade:.07;--nb-dark:0;
+  --nb-bar:#ffffff;--nb-ink:#5f6675;--nb-line:rgba(255,255,255,.9);--nb-shade:.07;
+  --nb-accent:var(--primary);--nb-on-accent:var(--on-primary);--nb-lit:var(--primary-ink);
   position:fixed;left:50%;bottom:0;z-index:60;transform:translateX(-50%);
   width:100%;max-width:560px;height:calc(120px + env(safe-area-inset-bottom));
   pointer-events:none;
 }
-:root[data-theme="dark"] .notchbar{--nb-bar:#222329;--nb-ink:#a9adb8;--nb-line:rgba(255,255,255,.16);--nb-shade:.4;--nb-dark:1}
+:root[data-theme="dark"] .notchbar{--nb-bar:#222329;--nb-ink:#a9adb8;--nb-line:rgba(255,255,255,.16);--nb-shade:.4}
 .notchbar canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .notchbar-row{position:absolute;left:16px;right:16px;top:56px;height:64px;display:flex}
 .notchbar-row button{
