@@ -28,7 +28,7 @@ PWA on Supabase, and packaged as a native Android app via Capacitor. The same
 - **Manager** — analytics dashboard (revenue, top items, sales by staff, busiest
   hours). **Customers** — unique-customer directory with spend/visits.
 - **Admin (Config → Users)** — add/remove staff, enable/disable, promote/demote,
-  password reset, session timeout, UPI ID, and backups.
+  password reset, session timeout, the UPI QR code, and backups.
 - **Backups** — manual JSON export/restore + optional automatic Google Drive
   backup (daily/weekly/monthly).
 - **UX** — light/dark theme, idle auto-logout, offline banner, shared-device-safe
@@ -89,7 +89,7 @@ Config is read from `window.GH_CONFIG` / `window.GH_ADMINS`, populated by
 |---|---|
 | `VITE_SUPABASE_URL` | Supabase project URL |
 | `VITE_SUPABASE_ANON_KEY` | Supabase anon key (public by design) |
-| `VITE_UPI_ID` | Default UPI VPA for the pay link (`name@bank`) |
+| `VITE_UPI_ID` | Fallback UPI VPA (`name@bank`), used only until a UPI QR is uploaded in Settings |
 | `VITE_HOTEL_NAME` | Business name shown on bills |
 | `VITE_PARTNER_DISCOUNT` | Default partner discount % |
 | `VITE_GOOGLE_CLIENT_ID` | Google OAuth client id (Drive backup) |

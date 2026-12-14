@@ -192,14 +192,14 @@ const __thermalGlobal = {};
      .raw(CMD.NORMAL_SIZE).raw(CMD.BOLD_OFF)
      .ruler('=');
 
-    // UPI footer: QR (uploaded, or made from the UPI ID with this bill's amount) and/or the
-    // UPI ID. No "Amount" line (same as the Android app). Left out entirely when neither is set.
+    // UPI footer: the QR. The UPI ID is printed only when the code can't be drawn at 3 dots per
+    // module. No "Amount" line (same as the Android app). Left out when neither is set.
     var qrImg = qr ? qrRaster(qr, 300) : null;
     if (upi || qrImg) {
       b.raw(CMD.ALIGN_C).raw(CMD.LF)
        .line(qrImg ? 'Scan to pay (UPI)' : 'Pay via UPI');
       if (qrImg) b.raw(qrImg).raw(CMD.LF);
-      if (upi) b.line(upi);
+      else b.line(upi);
       b.raw(CMD.LF);
     }
 
@@ -224,7 +224,7 @@ const __thermalGlobal = {};
 
   async function btConnect() {
     if (!navigator.bluetooth) {
-      throw new Error('Web Bluetooth is not available on this browser. Switch to "WebSocket relay" mode in Users → Thermal Printer Settings, or use Chrome/Edge on Android.');
+      throw new Error('Web Bluetooth is not available on this browser. Switch to "WebSocket relay" mode in Settings → General → Thermal Printer, or use Chrome/Edge on Android.');
     }
     // Some Android Chrome builds expose navigator.bluetooth but throw on requestDevice if globally disabled
     try {
@@ -252,7 +252,7 @@ const __thermalGlobal = {};
           '  1. Open Chrome → tap address bar → type:  chrome://flags\n' +
           '  2. Search "Web Bluetooth" → set to Enabled\n' +
           '  3. Relaunch Chrome\n\n' +
-          'OR use the WebSocket relay option in Users → Thermal Printer Settings (works without Bluetooth).'
+          'OR use the WebSocket relay option in Settings → General → Thermal Printer (works without Bluetooth).'
         );
       }
       if (/cancelled|User cancelled/i.test(msg)) {

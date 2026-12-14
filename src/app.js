@@ -22,6 +22,7 @@ import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import * as XLSX from 'xlsx';
 import { ESCPOS, ThermalPrinter } from './thermal-print.js';
+import { createNotchBar } from './notch-bar.js';
 import { validUpiQr, payeeOf, upiLinkFor, qrModules, qrPngDataUrl, readQrFromFile } from './upi-qr.js';
 
 // ── Bind the names the original code references as globals ──
@@ -566,7 +567,7 @@ function getLang(){try{var l=localStorage.getItem('gv-lang');if(l==='mr'||l==='e
 var I18N_LANG=getLang();
 var MR={
   // Nav
-  'Orders':'ऑर्डर','History':'इतिहास','Menu':'मेनू','Cust':'ग्राहक','Customers':'ग्राहक','Manager':'व्यवस्थापक','Config':'सेटिंग्ज',
+  'Orders':'ऑर्डर','History':'इतिहास','Menu':'मेनू','Cust':'ग्राहक','Customers':'ग्राहक','Manager':'व्यवस्थापक','Settings':'सेटिंग्ज','General':'सामान्य',
   // Account / appearance
   'Language':'भाषा','Theme':'थीम','Colours':'रंग','Appearance':'स्वरूप','Admin':'अ‍ॅडमिन','Staff':'कर्मचारी',
   'Light':'उजळ','Dark':'गडद','System':'सिस्टम','Accent colour':'ठळक रंग','Colour':'रंग','Gradient':'ग्रेडियंट','Aurora mesh':'ऑरोरा मेश','Colour scheme':'रंगसंगती','Custom colour':'स्वतःची रंगसंगती','Custom':'स्वतःची','Tap a hue or pick any exact colour.':'रंग निवडा किंवा स्वतःचा अचूक रंग निवडा.','Pick custom hue':'रंग निवडा','Primary button':'मुख्य बटण','Accent':'ठळक','Sign Out':'साइन आउट',
@@ -588,6 +589,9 @@ var MR={
   'This Month':'हा महिना','Avg Bill (today)':'सरासरी बिल (आज)','Best Day':'सर्वोत्तम दिवस','All-time':'एकूण काळ','Today\'s Sales':'आजची विक्री','Bills Today':'आजची बिले',
   'Revenue · last 7 days':'उत्पन्न · मागील ७ दिवस','Top items':'अव्वल आयटम','Top staff':'अव्वल कर्मचारी','Top categories':'अव्वल श्रेणी','No sales in this period.':'या कालावधीत विक्री नाही.',
   // Config / users
+  'Add staff':'कर्मचारी जोडा','Online':'ऑनलाइन','Disabled':'बंद','you':'तुम्ही','Mobile':'मोबाइल','Last seen':'शेवटचे दिसले','Not set':'दिलेला नाही','Never':'कधीच नाही',
+  'Change mobile number':'मोबाइल नंबर बदला','Add mobile number':'मोबाइल नंबर जोडा','Set new password':'नवीन पासवर्ड द्या','Email a reset link':'रीसेट लिंक ईमेल करा',
+  'Make admin':'अ‍ॅडमिन करा','Make staff':'कर्मचारी करा','Disable sign-in':'साइन इन बंद करा','Enable sign-in':'साइन इन सुरू करा','Delete account':'खाते हटवा',
   'Users':'वापरकर्ते','Set password':'पासवर्ड सेट करा','Reset Pwd':'पासवर्ड रीसेट','Change mobile':'मोबाइल बदला','Add mobile':'मोबाइल जोडा',
   'Download Backup':'बॅकअप डाउनलोड','Restore from File':'फाइलमधून रिस्टोअर','Backup Now':'आता बॅकअप','List Backups':'बॅकअप यादी','Delete All':'सर्व हटवा',
   // Common
@@ -769,6 +773,7 @@ Object.assign(ICON_PATHS,{
   utensils:['M2 12h20','M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8','m4 8 16-4','m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8'],
   users:['M20 21a8 8 0 0 0-16 0','M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z'],
   book:['M4 19.5A2.5 2.5 0 0 1 6.5 17H20','M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z'],
+  caret:['m6 9 6 6 6-6'],
   palette:['M12 2a10 10 0 1 0 0 20h.5a2 2 0 0 0 1.5-3.35 2 2 0 0 1 1.48-3.4H18a4 4 0 0 0 4-4 10 10 0 0 0-10-9.25Z','M8.5 10.5h.01','M12 7.5h.01','M15.5 10.5h.01','M10 15.5h.01'],
   sun:['M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z','M12 2v2','M12 20v2','m4.93 4.93 1.41 1.41','m17.66 17.66 1.41 1.41','M2 12h2','M20 12h2','m6.34 17.66-1.41 1.41','m19.07 4.93-1.41 1.41'],
   moon:['M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'],
@@ -776,7 +781,7 @@ Object.assign(ICON_PATHS,{
   sparkles:['M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z','M20 3v4','M22 5h-4','M4 17v2','M5 18H3']
 });
 // Sidebar nav glyph per tab.
-var NAV_ICON={orders:'receipt',history:'clock',menu:'book',customers:'users',manager:'barchart',users:'settings',new:'plus'};
+var NAV_ICON={orders:'receipt',history:'clock',menu:'book',customers:'users',manager:'barchart',settings:'settings',new:'plus'};
 function ic(name,size){
   var ds=ICON_PATHS[name]; if(!ds) return null;
   var kids=ds.map(function(d,i){return h('path',{key:i,d:d});});
@@ -928,7 +933,7 @@ function LoginScreen(){
           supa.auth.signOut();
           setErr(isAdminEmail(u.email)
             ?'Admin account not initialized. Seed your mh_users row via SQL (see README) then log in.'
-            :'Account not set up yet. Ask your admin to add you from the Config → Users tab.');
+            :'Account not set up yet. Ask your admin to add you in Settings → Staff.');
           setBusy(false);
           return;
         }
@@ -1007,7 +1012,7 @@ function LoginScreen(){
 
   function doForgot(){
     // No SMS: with a mobile number, an admin sets a new password (free).
-    if(!useEmail){setErr('');setConfirmMsg('Ask your admin to set a new password for you (Users tab → Set password).');return;}
+    if(!useEmail){setErr('');setConfirmMsg('Ask your admin to set a new password for you (Settings → Staff).');return;}
     var em=(email.trim()||prompt('Enter your registered email:')||'').trim();
     if(!em)return;
     setBusy(true);setErr('');setConfirmMsg('');
@@ -1112,7 +1117,8 @@ function App(props){
   var _menuErr=useState('');var menuErr=_menuErr[0];var setMenuErr=_menuErr[1];
   var _myUser=useState(null);var myUser=_myUser[0];var setMyUser=_myUser[1];
   var _timeout=useState(30);var sessionTimeout=_timeout[0];var setSessionTimeout=_timeout[1];
-  // UPI ID for bills — DB-configurable (mh_config.app.data.upiId), falls back to the build-time constant
+  // UPI ID saved before the QR upload existed. No longer editable: the uploaded QR is the
+  // payment method. Only read, so a shop with no QR uploaded yet still gets one drawn from it.
   var _upi=useState(UPI_ID);var upiId=_upi[0];var setUpiId=_upi[1];
   // The shop's UPI QR (its upi://pay text), shared by every device through mh_config.
   var _upiQr=useState('');var upiQrText=_upiQr[0];var setUpiQrText=_upiQr[1];
@@ -1331,8 +1337,8 @@ function App(props){
 
     log('Restoring '+catList.length+' categories, '+menu.length+' items, '+custs.length+' orders…');
     // Users are NOT restored: under RLS mh_users is service-role-only, and re-seeding
-    // accounts from a file is a privilege-injection risk. Manage staff in Config → Users.
-    if(usrs.length) log('Skipped '+usrs.length+' user rows — accounts are managed in Config → Users, not restore.');
+    // accounts from a file is a privilege-injection risk. Manage staff in Settings → Staff.
+    if(usrs.length) log('Skipped '+usrs.length+' user rows — accounts are managed in Settings → Staff, not restore.');
     var ops=[
       supa.from('mh_categories').upsert(catRow),
       menu.length?supa.from('mh_menu').upsert(menu):Promise.resolve({error:null}),
@@ -1368,26 +1374,6 @@ function App(props){
       .then(function(r){
         var cfg=(r.data&&r.data.data)||{};
         cfg.sessionTimeout=m;
-        return supa.from('mh_config').upsert({id:'app',data:cfg});
-      })
-      .then(function(r){if(r&&r.error)showErr(new Error(sbErr(r.error)));})
-      .catch(showErr);
-  }
-
-  function saveUpiId(val){
-    var v=(val||'').trim();
-    // Strict VPA format — blocks injecting extra UPI params (&am=/&pa=) that would
-    // redirect the customer's "Pay instantly" payment to another account/amount.
-    if(v && !/^[a-zA-Z0-9.\-_]{2,}@[a-zA-Z][a-zA-Z0-9.\-_]{1,}$/.test(v)){
-      showErr(new Error('Invalid UPI ID. Use the form name@bank — no spaces or symbols like & ? =.'));
-      return;
-    }
-    setUpiId(v);
-    // Merge into existing config so other keys (sessionTimeout, lastBillNo) aren't wiped
-    supa.from('mh_config').select('data').eq('id','app').maybeSingle()
-      .then(function(r){
-        var cfg=(r.data&&r.data.data)||{};
-        cfg.upiId=v;
         return supa.from('mh_config').upsert({id:'app',data:cfg});
       })
       .then(function(r){if(r&&r.error)showErr(new Error(sbErr(r.error)));})
@@ -1728,12 +1714,20 @@ function App(props){
     (user.user_metadata&&user.user_metadata.display_name) ||
     user.email.split('@')[0]
   );
-  var tabs=[['orders','Orders'],['history','History']];
-  // admin = role-based (includes promoted admins) → Menu, Cust
-  // superAdmin = strictly GH_ADMINS seeded emails → Users tab only
+  // Four tabs for admins, two for staff. Customers and Manager live inside Settings.
+  // admin = role-based (includes promoted admins) → Menu, Settings (Manager, Customers)
+  // superAdmin = strictly GH_ADMINS seeded emails → also Settings (Staff, General)
   var superAdmin=isAdminEmail(user.email);
-  if(admin){tabs.push(['menu','Menu']);tabs.push(['customers','Cust']);tabs.push(['manager','Manager']);}
-  if(superAdmin){tabs.push(['users','Config']);}
+  var tabs=[['orders','Orders'],['history','History']];
+  if(admin){tabs.push(['menu','Menu']);tabs.push(['settings','Settings']);}
+  var sections=[['manager','Manager'],['customers','Customers']];
+  if(superAdmin){sections.push(['users','Staff']);sections.push(['general','General']);}
+  var inSettings=sections.some(function(s){return s[0]===tab;});
+  // Settings reopens on the section last used.
+  var lastSection=React.useRef('manager');
+  if(inSettings)lastSection.current=tab;
+  var navId=inSettings?'settings':tab==='new'?'orders':tab;
+  function goNav(id){setTab(id==='settings'?lastSection.current:id);}
 
   return h('div',{className:'wrap'},
     !online&&h('div',{style:{background:'#991B1B',color:'#fff',padding:'6px 12px',fontSize:12,fontWeight:600,textAlign:'center'}},
@@ -1744,7 +1738,7 @@ function App(props){
     h('div',{className:'hdr'},
       h('div',{className:'logo'},h('em',{translate:'no'},brandMark())),
       h('div',{className:'nav'},tabs.map(function(tb){
-        return h('button',{key:tb[0],className:'nb'+(tab===tb[0]?' on':''),onClick:function(){setTab(tb[0]);}},
+        return h('button',{key:tb[0],className:'nb'+(navId===tb[0]?' on':''),onClick:function(){goNav(tb[0]);}},
           h('span',{className:'nb-ic'},ic(NAV_ICON[tb[0]]||'receipt')),h('span',{className:'nb-tx'},t(tb[1])));
       })),
       h('div',{className:'hdr-side'},
@@ -1768,10 +1762,15 @@ function App(props){
       tab==='new'     &&h(NewTab,     {addCust,todayCnt:todayCount(custs),allCusts:custs,admin}),
       tab==='history' &&h(HistoryTab, {settled,todayRev,todaySett,cats,setBillId,delCust,admin,userEmail:user.email,users}),
       tab==='menu'    &&admin&&h(MenuTab,{cats,saveCats,menu,addMenuItem,updateMenuItem,deleteMenuItem,toggleMenuAvail,reorderItems}),
+      admin&&inSettings&&h('div',{className:'seg set-seg'},sections.map(function(sc){
+        return h('button',{key:sc[0],type:'button',className:'seg-b'+(tab===sc[0]?' on':''),'aria-current':tab===sc[0]?'page':null,onClick:function(){setTab(sc[0]);}},t(sc[1]));
+      })),
       tab==='customers'&&admin&&h(CustomersTab,{custs}),
       tab==='manager' &&admin&&h(ManagerTab,{custs,cats,users}),
-      tab==='users'   &&superAdmin&&h(UsersTab,{users,currentUid:user.id,currentEmail:user.email,superAdmin:superAdmin,addUser,toggleUserActive,changeUserRole,sendReset,deleteUser,setUserPhone,setUserPassword,sessionTimeout,saveSessionTimeout,upiId,saveUpiId,upiQrText,saveUpiQr,backupDatabase,restoreFromBackup,driveInterval,saveDriveInterval,driveLast})
+      (tab==='users'||tab==='general')&&superAdmin&&h(UsersTab,{view:tab,users,currentUid:user.id,currentEmail:user.email,superAdmin:superAdmin,addUser,toggleUserActive,changeUserRole,sendReset,deleteUser,setUserPhone,setUserPassword,sessionTimeout,saveSessionTimeout,upiId,upiQrText,saveUpiQr,backupDatabase,restoreFromBackup,driveInterval,saveDriveInterval,driveLast})
     )),
+    // Phones and tablets. Outside .hdr: its frosted backdrop-filter would capture position:fixed.
+    h(NotchBar,{tabs:tabs,active:navId,onSelect:goNav}),
     billCust&&h(BillModal,{cust:billCust,cats,previewBillNo:previewBillNo,upiId:upiId,upiQrText:upiQrText,onClose:function(){setBillId(null);},
       updateCustomer:updateCustomer,
       onSavePhone:function(ph){
@@ -1781,6 +1780,31 @@ function App(props){
     }),
     appearOpen&&h(AppearanceModal,{onClose:function(){setAppearOpen(false);}})
   );
+}
+
+// ── BOTTOM TAB BAR (phones/tablets) ────────────────
+// Thin React wrapper; the bar and its animation live in notch-bar.js.
+var BAR_TABS={
+  orders:{icon:'receipt',accent:'#c2410c'},
+  history:{icon:'history',accent:'#1d4ed8'},
+  menu:{icon:'menu',accent:'#15803d'},
+  settings:{icon:'settings',accent:'#6d28d9'}
+};
+function NotchBar(props){
+  var host=React.useRef(null),bar=React.useRef(null),live=React.useRef(props);
+  live.current=props;
+  var ids=props.tabs.map(function(tb){return tb[0];});
+  var active=Math.max(0,ids.indexOf(props.active));
+  useEffect(function(){
+    bar.current=createNotchBar(host.current,{
+      active:active,
+      tabs:props.tabs.map(function(tb){return Object.assign({label:t(tb[1])},BAR_TABS[tb[0]]);}),
+      onChange:function(i){live.current.onSelect(live.current.tabs[i][0]);}
+    });
+    return function(){bar.current.destroy();bar.current=null;};
+  },[ids.join()]);
+  useEffect(function(){bar.current.select(active,{silent:true});},[active]);
+  return h('nav',{ref:host,'aria-label':'Main'});
 }
 
 // ── ORDERS TAB ─────────────────────────────────────
@@ -2634,20 +2658,32 @@ function CustomersTab(props){
   );
 }
 
-// ── USERS TAB ──────────────────────────────────────
+// "5 min ago" for the staff list.
+function ago(iso){
+  var m=Math.floor((Date.now()-new Date(iso).getTime())/60000);
+  if(m<1)return 'just now';
+  if(m<60)return m+' min ago';
+  if(m<1440)return Math.floor(m/60)+' h ago';
+  if(m<43200)return Math.floor(m/1440)+' d ago';
+  return dateOf(iso);
+}
+function fmtPhone(p){p=String(p||'');return p.slice(0,5)+' '+p.slice(5);}
+
+// ── SETTINGS: STAFF + GENERAL (seeded admins) ──────
+// props.view: 'users' = staff list, 'general' = session, QR, printer, backups.
 function UsersTab(props){
   // Defense-in-depth: refuse to render if the caller isn't a seeded super-admin
   if(!props.superAdmin||!isAdminEmail(props.currentEmail)){
     return h('div',{className:'card'},
       h('div',{className:'ttl'},'Access Denied'),
-      h('div',{className:'muted',style:{fontSize:12}},'The Users tab is restricted to the seeded admin(s) listed in GH_ADMINS.')
+      h('div',{className:'muted',style:{fontSize:12}},'These settings are restricted to the seeded admin(s) listed in GH_ADMINS.')
     );
   }
   var users=props.users,currentUid=props.currentUid,addUser=props.addUser;
   var toggleUserActive=props.toggleUserActive,changeUserRole=props.changeUserRole;
   var sendReset=props.sendReset,deleteUser=props.deleteUser;
   var sessionTimeout=props.sessionTimeout,saveSessionTimeout=props.saveSessionTimeout;
-  var upiId=props.upiId||'',saveUpiId=props.saveUpiId;
+  var upiId=props.upiId||'';
   var upiQrText=props.upiQrText||'',saveUpiQr=props.saveUpiQr;
   var setUserPhone=props.setUserPhone,setUserPassword=props.setUserPassword;
   var backupDatabase=props.backupDatabase;
@@ -2711,8 +2747,8 @@ function UsersTab(props){
     Drive.deleteAll().then(function(r){setDriveMsg('✓ Deleted '+r.deleted+' of '+(r.total||r.deleted)+' backups.');driveListBackups();}).catch(function(e){setDriveMsg('Error: '+e.message);});
   }
   var _to=useState(String(sessionTimeout||30));var toVal=_to[0];var setToVal=_to[1];
-  var _upiV=useState(upiId);var upiVal=_upiV[0];var setUpiVal=_upiV[1];
-  var _upiMsg=useState('');var upiMsg=_upiMsg[0];var setUpiMsg=_upiMsg[1];
+  var _open=useState(null);var openId=_open[0];var setOpenId=_open[1];
+  var _add=useState(false);var addOpen=_add[0];var setAddOpen=_add[1];
   var _qrMsg=useState('');var qrMsg=_qrMsg[0];var setQrMsg=_qrMsg[1];
   var _qrBusy=useState(false);var qrBusy=_qrBusy[0];var setQrBusy=_qrBusy[1];
   var _nph=useState('');var newPhone=_nph[0];var setNewPhone=_nph[1];
@@ -2731,7 +2767,6 @@ function UsersTab(props){
     }).catch(function(err){setQrMsg('Error: '+err.message);})
       .then(function(){setQrBusy(false);});
   }
-  useEffect(function(){setUpiVal(upiId);},[upiId]);
   // Thermal printer settings
   var _thermSettings=useState(ThermalPrinter.settings());var thermSettings=_thermSettings[0];var setThermSettingsState=_thermSettings[1];
   function saveThermSettings(s){ThermalPrinter.saveSettings(s);setThermSettingsState(s);}
@@ -2747,7 +2782,7 @@ function UsersTab(props){
     setBusy(true);setMsg('');
     addUser(newEmail.trim(),newPass,newName.trim(),function(err,ok){
       setBusy(false);
-      if(err){setMsg('Error: '+err);}else{setMsg(ok||'Done!');setNewEmail('');setNewPass('');setNewName('');setNewPhone('');}
+      if(err){setMsg('Error: '+err);}else{setMsg(ok||'Added');setAddOpen(false);setNewEmail('');setNewPass('');setNewName('');setNewPhone('');}
     },newPhone);
   }
   function isOnline(u){
@@ -2755,6 +2790,66 @@ function UsersTab(props){
     return (Date.now()-new Date(u.last_seen_at).getTime()) < 2*60*1000; // active if last seen within 2 min
   }
   var activeCount=users.filter(isOnline).length;
+  function openAdd(){setMsg('');setAddOpen(true);}
+  function act(icon,label,fn,danger){
+    return h('button',{key:label,type:'button',className:'stf-act'+(danger?' danger':''),onClick:fn},ic(icon,16),h('span',null,t(label)));
+  }
+  if(props.view==='users'){
+    // Admins first, disabled accounts last, then by name.
+    var sorted=users.slice().sort(function(a,b){
+      return (a.active===false)-(b.active===false)
+        ||(b.role==='admin')-(a.role==='admin')
+        ||(a.display_name||a.email||'').localeCompare(b.display_name||b.email||'');
+    });
+    return h('div',null,
+      h('div',{className:'card stf'},
+        h('div',{className:'stf-head'},
+          h('div',null,
+            h('div',{className:'ttl',style:{margin:0}},t('Staff')),
+            h('div',{className:'muted',style:{fontSize:12}},users.length+' account'+(users.length!==1?'s':'')+', '+activeCount+' online')),
+          h('button',{type:'button',className:'btn btn-a stf-add','aria-label':t('Add staff'),title:t('Add staff'),onClick:openAdd},ic('plus'))),
+        msg&&!addOpen&&h('div',{className:'msg-ok',style:{margin:'0 16px 12px'},role:'status'},msg),
+        users.length===0&&h('div',{className:'empty'},'No accounts yet. Tap + to add one.'),
+        sorted.map(function(u){
+          var isSelf=u.id===currentUid,online=isOnline(u),off=!u.active,open=openId===u.id;
+          var when=off?t('Disabled'):online?t('Online'):u.last_seen_at?ago(u.last_seen_at):'';
+          return h('div',{key:u.id,className:'stf-item'+(open?' open':'')},
+            h('button',{type:'button',className:'stf-row','aria-expanded':open,onClick:function(){setOpenId(open?null:u.id);}},
+              h('span',{className:'stf-who'},
+                h('span',{className:'stf-name',translate:'no'},u.display_name||u.email,isSelf&&h('span',{className:'stf-you'},' ('+t('you')+')')),
+                h('span',{className:'stf-sub'},t(u.role==='admin'?'Admin':'Staff')+(u.phone?' · '+fmtPhone(u.phone):''))),
+              h('span',{className:'stf-when'+(online&&!off?' on':'')},when),
+              h('span',{className:'stf-caret'},ic('caret',16))),
+            open&&h('div',{className:'stf-more'},
+              h('dl',null,
+                h('dt',null,t('Email')),h('dd',{translate:'no'},u.email),
+                h('dt',null,t('Mobile')),h('dd',null,u.phone?fmtPhone(u.phone):t('Not set')),
+                h('dt',null,t('Last seen')),h('dd',null,u.last_seen_at?fmtDT(u.last_seen_at):t('Never'))),
+              h('div',{className:'stf-acts'},
+                setUserPhone&&act('smartphone',u.phone?'Change mobile number':'Add mobile number',function(){setUserPhone(u);}),
+                setUserPassword&&act('key','Set new password',function(){setUserPassword(u);}),
+                !isSelf&&act('mail','Email a reset link',function(){sendReset(u.email);}),
+                !isSelf&&act('users',u.role==='admin'?'Make staff':'Make admin',function(){changeUserRole(u.id,u.role==='admin'?'user':'admin');}),
+                !isSelf&&act('power',u.active?'Disable sign-in':'Enable sign-in',function(){toggleUserActive(u.id,u.active);}),
+                !isSelf&&deleteUser&&act('trash','Delete account',function(){deleteUser(u.id,u.email);},true))));
+        })
+      ),
+      addOpen&&h('div',{className:'ovl',onClick:function(){setAddOpen(false);setMsg('');}},
+        h('div',{className:'modal',role:'dialog','aria-modal':'true','aria-label':t('Add staff'),onClick:function(e){e.stopPropagation();}},
+          h('div',{className:'mhdr'},
+            h('span',{style:{fontWeight:600,fontSize:15}},t('Add staff')),
+            h('button',{type:'button',className:'btn xs','aria-label':'Close',onClick:function(){setAddOpen(false);setMsg('');}},ic('x'))),
+          h('div',{className:'mbody'},
+            [['nm','Name','Full name',newName,setNewName,'text'],['em','Email','staff@hotel.com',newEmail,setNewEmail,'email'],['ph','Mobile number, for sign-in (optional)','98765 43210',newPhone,setNewPhone,'tel'],['pw','Temporary password','At least 6 characters',newPass,setNewPass,'password']].map(function(f){
+              return h('div',{key:f[0],className:'fld'},
+                h('label',{htmlFor:'ns-'+f[0]},t(f[1])),
+                h('input',{id:'ns-'+f[0],value:f[3],onChange:function(e){f[4](e.target.value);},placeholder:f[2],type:f[5],autoComplete:f[5]==='password'?'new-password':'off',onKeyDown:function(e){if(e.key==='Enter'&&!busy)doAdd();}}));
+            }),
+            msg&&h('div',{className:'msg-err',role:'alert'},msg),
+            h('button',{className:'btn btn-a',style:{width:'100%',minHeight:46},onClick:doAdd,disabled:busy},busy&&h('span',{className:'spin'}),t('Add staff')),
+            h('div',{className:'muted',style:{fontSize:12,marginTop:10}},'Tell them the password in person. You stay signed in.'))))
+    );
+  }
   return h('div',null,
     h('div',{className:'card'},
       h('div',{className:'ttl'},'Session Settings'),
@@ -2768,30 +2863,13 @@ function UsersTab(props){
       ),
       h('div',{className:'muted',style:{fontSize:10,marginTop:4}},'Currently: '+(sessionTimeout||30)+' min. Applies to all users.')
     ),
-    // UPI Payment card — the VPA printed on new bills (leave blank to hide the UPI block)
-    h('div',{className:'card'},
-      h('div',{className:'ttl'},'UPI Payment'),
-      h('div',{className:'muted',style:{fontSize:11,marginBottom:8}},'UPI ID (VPA) shown on bills for instant payment. Leave blank to hide the UPI block on all bills.'),
-      h('div',{className:'row',style:{gap:6}},
-        h('input',{type:'text',value:upiVal,placeholder:'name@bank',style:{flex:1},
-          onChange:function(e){setUpiVal(e.target.value);}}),
-        h('button',{className:'btn btn-a xs',onClick:function(){
-          var v=(upiVal||'').trim();
-          if(v&&v.indexOf('@')===-1){setUpiMsg('Invalid UPI ID — must look like name@bank.');setTimeout(function(){setUpiMsg('');},3000);return;}
-          if(saveUpiId)saveUpiId(v);
-          setUpiMsg(v?'✓ UPI ID saved.':'✓ UPI block disabled.');setTimeout(function(){setUpiMsg('');},3000);
-        }},'Save')
-      ),
-      h('div',{className:'muted',style:{fontSize:10,marginTop:4}},upiId?('Currently: '+upiId):'No UPI ID set — the UPI block is hidden on bills.'),
-      upiMsg&&h('div',{style:{marginTop:6,fontSize:12,color:upiMsg.indexOf('✓')!==-1?'#166534':'#991B1B'}},upiMsg)
-    ),
     // UPI QR card — shared by every device; printed in the payment block of every bill
     h('div',{className:'card'},
       h('div',{className:'ttl'},'UPI QR code on bills'),
       h('div',{className:'muted',style:{fontSize:11,marginBottom:8}},
         upiQrText?'Printed in the payment block of every bill, on every device.'
-          :upiId?'No QR uploaded. Bills print a QR made from the UPI ID above, with the bill amount filled in.'
-          :'No QR code and no UPI ID. Bills print without a payment block.'),
+          :upiId?'No QR uploaded yet. Until then bills print a QR that pays '+upiId+', with the bill amount filled in.'
+          :'No QR code yet. Bills print without a payment block.'),
       qrPreview&&h('div',{style:{display:'flex',alignItems:'center',gap:12,marginBottom:8,flexWrap:'wrap'}},
         h('img',{src:qrPreview.url,alt:'UPI QR code',width:160,height:160,style:{imageRendering:'pixelated',background:'#fff',padding:4,borderRadius:6,border:'1px solid var(--border)'}}),
         h('div',{style:{fontSize:12}},'Pays to: ',h('b',{translate:'no'},payeeOf(upiQrText)||'(not stated in the code)'))
@@ -2895,58 +2973,6 @@ function UsersTab(props){
             ),
             driveMsg&&h('div',{style:{marginTop:6,fontSize:11,color:driveMsg.indexOf('✓')!==-1?'#166534':(driveMsg.indexOf('Error')!==-1?'#991B1B':'var(--text-2)'),whiteSpace:'pre-wrap'}},driveMsg)
           )
-    ),
-    h('div',{className:'card'},
-      h('div',{className:'row bw',style:{marginBottom:10}},
-        h('div',{className:'ttl',style:{margin:0}},'User Management'),
-        h('span',{style:{fontSize:11,color:'#166534',fontWeight:700}},
-          h('span',{style:{display:'inline-block',width:8,height:8,borderRadius:'50%',background:'#22c55e',marginRight:4,boxShadow:'0 0 4px #22c55e'}}),
-          activeCount+' online'
-        )
-      ),
-      h('div',{className:'muted',style:{fontSize:11,marginBottom:10}},users.length+' registered user'+(users.length!==1?'s':'')+' · "Online" = active in last 2 minutes'),
-      users.length===0&&h('div',{className:'muted',style:{fontSize:12,padding:'8px 0'}},'No users yet.'),
-      users.map(function(u){
-        var isSelf=u.id===currentUid;
-        var online=isOnline(u);
-        return h('div',{key:u.id,className:'usr-card'},
-          h('div',{style:{flex:1,minWidth:0}},
-            h('div',{className:'row',style:{gap:5}},
-              online&&h('span',{title:'Active now',style:{display:'inline-block',width:7,height:7,borderRadius:'50%',background:'#22c55e',boxShadow:'0 0 4px #22c55e',flexShrink:0}}),
-              h('span',{style:{fontWeight:700,fontSize:13}},u.display_name||u.email)
-            ),
-            h('div',{className:'muted',style:{fontSize:11}},u.email),
-            h('div',{className:'muted',style:{fontSize:11}},u.phone?('Mobile: '+String(u.phone).slice(0,5)+' '+String(u.phone).slice(5)):'No mobile number'),
-            u.last_seen_at&&!online&&h('div',{className:'muted',style:{fontSize:10}},'Last seen: '+fmtDT(u.last_seen_at))
-          ),
-          h('span',{className:u.role==='admin'?'badge-admin':'badge-user'},u.role||'user'),
-          !u.active&&h('span',{className:'badge-off'},'Disabled'),
-          h('div',{className:'row',style:{gap:4,flexWrap:'wrap'}},
-            setUserPhone&&h('button',{className:'btn xs',onClick:function(){setUserPhone(u);},title:'Mobile number used to sign in'},u.phone?btn('smartphone','Change mobile'):btn('smartphone','Add mobile')),
-            setUserPassword&&h('button',{className:'btn xs btn-y',onClick:function(){setUserPassword(u);},title:'Set a new password (free, no SMS)'},btn('key','Set password'))
-          ),
-          !isSelf&&h('div',{className:'row',style:{gap:4,flexWrap:'wrap'}},
-            h('button',{className:'btn xs btn-y',onClick:function(){sendReset(u.email);},'title':'Send reset email'},btn('mail','Reset Pwd')),
-            h('button',{className:'btn xs',onClick:function(){changeUserRole(u.id,u.role==='admin'?'user':'admin');}},u.role==='admin'?'→ Staff':'→ Admin'),
-            h('button',{className:'btn xs '+(u.active?'btn-r':'btn-g'),onClick:function(){toggleUserActive(u.id,u.active);}},u.active?'Disable':'Enable'),
-            deleteUser&&h('button',{className:'btn xs btn-r',onClick:function(){deleteUser(u.id,u.email);},title:'Delete user'},btn('trash','Delete'))
-          ),
-          isSelf&&h('span',{className:'muted',style:{fontSize:11}},'(you)')
-        );
-      })
-    ),
-    h('div',{className:'card'},
-      h('div',{className:'ttl'},'Add New Staff'),
-      h('div',{className:'msg-ok',style:{fontSize:11,marginBottom:10,padding:'7px 10px'}},'✓ Admin session is protected — adding user will not sign you out.'),
-      [['Name','Full name',newName,setNewName,'text'],['Email','staff@hotel.com',newEmail,setNewEmail,'email'],['Mobile (to sign in, optional)','98765 43210',newPhone,setNewPhone,'tel'],['Temp Password','Min 6 characters',newPass,setNewPass,'password']].map(function(f){
-        return h('div',{key:f[0],style:{marginBottom:8}},
-          h('div',{className:'muted',style:{fontSize:11,marginBottom:3}},f[0]),
-          h('input',{value:f[2],onChange:function(e){f[3](e.target.value);},placeholder:f[1],type:f[4],onKeyDown:function(e){if(e.key==='Enter')doAdd();}})
-        );
-      }),
-      msg&&h('div',{className:msg.toLowerCase().indexOf('error')!==-1?'msg-err':'msg-ok',style:{marginBottom:8}},msg),
-      h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center'},onClick:doAdd,disabled:busy},busy&&h('span',{className:'spin'}),'Add Staff User'),
-      h('div',{className:'muted',style:{fontSize:11,marginTop:8}},'Share temp password with staff. Use Reset Pwd to send them email to set their own.')
     )
   );
 }
@@ -3138,7 +3164,12 @@ function BillModal(props){
   // UPI ID from live config (falls back to the build-time constant for older callers)
   var upiId=props.upiId!=null?props.upiId:UPI_ID;
   // Payment QR: the uploaded one, else one made from the UPI ID with this bill's amount.
-  var payLink=validUpiQr(props.upiQrText)||(upiId&&finalTotal(cust)>0?upiLinkFor(upiId,finalTotal(cust),HOTEL_NAME):'');
+  var shopQr=validUpiQr(props.upiQrText);
+  // Account for the tappable link in text bills (a QR can't be sent as text): always the one
+  // inside the uploaded QR, so the link and the printed code can't pay different people.
+  var payee=shopQr?payeeOf(shopQr):upiId;
+  if(!/^[a-zA-Z0-9.\-_]{2,}@[a-zA-Z][a-zA-Z0-9.\-_]{1,}$/.test(payee||''))payee='';
+  var payLink=shopQr||(upiId&&finalTotal(cust)>0?upiLinkFor(upiId,finalTotal(cust),HOTEL_NAME):'');
   // Displayed bill number = locked one if settled, else current preview (lastBillNo+1)
   // STRICT: settled bills lock to their stored bill_no immutably; preview only used for unsettled
   // Only show a bill number once it is actually assigned at settle. Printing the
@@ -3197,10 +3228,10 @@ function BillModal(props){
       lines.push('Reason: '+cust.reason);
     }
     // UPI payment link (UPI VPA must NOT be URL-encoded; @ is literal)
-    if(upiId){
+    if(payee){
       var amt=Math.round(Number(t)); // integer rupees, no decimals
       // Standard NPCI UPI deep link spec — pa unencoded, pn/tn encoded
-      var upiLink='upi://pay?pa='+upiId
+      var upiLink='upi://pay?pa='+payee
         +'&pn='+encodeURIComponent(HOTEL_NAME)
         +'&am='+amt
         +'&cu=INR'
@@ -3260,14 +3291,14 @@ function BillModal(props){
     var fullCss='@page{size:80mm auto;margin:3mm}'+cleanCss;
     printInNewWindow(title,fullCss,bill.body);
   }
-  // Payment block: QR (drawn dot-for-dot, never a resized photo) and/or the UPI ID.
-  // No "Amount" line. Left out entirely when neither is set.
+  // Payment block: the QR, drawn dot-for-dot, never a resized photo. No "Amount" line.
+  // The UPI ID is printed only if the code is too dense to draw, so the bill stays payable.
   function payBlock(){
     var qr=payLink?qrPngDataUrl(payLink,240):null;
-    if(!upiId&&!qr)return '';
+    if(!payee&&!qr)return '';
     return '<hr><div style="text-align:center;font-size:11px;margin-top:6px"><b>'+(qr?'Scan to pay (UPI)':'Pay via UPI')+'</b>'
       +(qr?'<br/><img src="'+qr.url+'" width="150" height="150" style="image-rendering:pixelated;image-rendering:crisp-edges;margin:4px auto;display:block" alt="UPI QR"/>':'')
-      +(upiId?'<br/>'+escHtml(upiId):'')+'</div>';
+      +(qr?'':'<br/>'+escHtml(payee))+'</div>';
   }
   // Builds the receipt HTML used by both Print and JPEG export (identical layout)
   function buildBillHTML(){
@@ -3345,9 +3376,9 @@ function BillModal(props){
   function thermalPrint(){
     if(t===0){alert('Cannot print a zero-amount bill.');return;}
     try{
-      var bytes=ESCPOS.encodeBill(cust,{hotel:HOTEL_NAME,upi:upiId,previewBillNo:displayBillNo,qrModules:payLink?qrModules(payLink):null});
+      var bytes=ESCPOS.encodeBill(cust,{hotel:HOTEL_NAME,upi:payee,previewBillNo:displayBillNo,qrModules:payLink?qrModules(payLink):null});
       ThermalPrinter.print(bytes).catch(function(e){
-        alert('Thermal print failed: '+e.message+'\n\nTip: Configure transport in Users → Thermal Printer Settings, or use PDF/JPEG instead.');
+        alert('Thermal print failed: '+e.message+'\n\nTip: Choose the connection in Settings → General → Thermal Printer, or use PDF/JPEG instead.');
       });
     }catch(e){
       alert('Encode error: '+e.message);
