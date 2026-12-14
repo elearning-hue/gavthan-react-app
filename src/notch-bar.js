@@ -7,15 +7,17 @@
 //   bar.active();                     // current index
 //   bar.destroy();
 //
-// tabs: [{ label, accent: '#rrggbb', icon: 'receipt' }], two to four of them.
+// tabs: [{ label, icon: 'receipt' }], two to four of them.
+// Colours are read from CSS on the host (see .notchbar) and follow the app's theme live:
+//   --nb-accent, --nb-on-accent, --nb-lit (#rrggbb), and --accent-grad when a gradient is set.
 //
 // Every moving value comes from frame(p, start, to), a pure function of the tap's
 // progress p (0 to 1). Nothing is left to CSS transitions, so any p can be drawn on
 // its own and a tap that lands mid-flight simply starts from the values on screen.
 //
-//   Press   0.00 - 0.15  the tapped icon dips and takes its accent colour
-//   Travel  0.10 - 0.60  circle sinks behind the bar, notch slides, colour and icon
-//                        switch while the circle is down
+//   Press   0.00 - 0.15  the tapped icon dips and takes the accent colour
+//   Travel  0.10 - 0.60  circle sinks behind the bar, notch slides, the icon switches
+//                        while the circle is down
 //   Settle  0.56 - 1.00  circle pops out with an overshoot, notch wobbles once
 // ============================================================================
 
@@ -68,7 +70,7 @@ export function tripMs(fromX, to) {
  *   start: { x, lift, depth, tab }  what was on screen when the tap landed
  *   to:    index of the tapped tab
  * x is the notch position in tab units, lift the circle's height (0 sunk, 1 at rest),
- * depth the notch depth (1 at rest), tab whose colour and icon the circle carries,
+ * depth the notch depth (1 at rest), tab whose icon the circle carries,
  * press how far the tapped icon is pushed in (0 to 1).
  */
 export function frame(p, start, to) {
@@ -198,19 +200,22 @@ export function createNotchBar(host, opts) {
     c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
 
     // Circle, behind the bar so that sinking hides it.
-    var accent = tabs[now.tab].accent;
+    var accent = look.accent;
     var up = clamp(now.lift, 0, 1);
     var scale = now.lift < 1 ? lerp(0.25, 1, up) : 1 + (now.lift - 1) * 0.35;
     var cy = CIRCLE_Y + (1 - now.lift) * SINK, r = CIRCLE_R * scale;
     if (now.lift > 0.02) {
       c.save();
       c.shadowColor = rgba(accent, 0.5 * up); c.shadowBlur = 18 * dpr; c.shadowOffsetY = 8 * dpr;
-      c.fillStyle = accent;
+      // Same fill as the app's primary button: the gradient if the theme has one, else solid.
+      var fill = c.createLinearGradient(nx - r * 0.7, cy - r * 0.7, nx + r * 0.7, cy + r * 0.7);
+      fill.addColorStop(0, look.fill[0]); fill.addColorStop(1, look.fill[1]);
+      c.fillStyle = fill;
       c.beginPath(); c.arc(nx, cy, r, 0, 2 * Math.PI); c.fill();
       c.restore();
       c.strokeStyle = 'rgba(255,255,255,.34)'; c.lineWidth = 1;
       c.beginPath(); c.arc(nx, cy, r - 0.5, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
-      drawIcon(c, glyphs[now.tab][1], nx, cy, scale, '#fff');
+      drawIcon(c, glyphs[now.tab][1], nx, cy, scale, look.on);
     }
 
     c.fillStyle = look.bar; c.fill(bar);
@@ -232,7 +237,7 @@ export function createNotchBar(host, opts) {
       var pressed = trip && i === target;
       c.globalAlpha = v;
       drawIcon(c, glyphs[i][0], at(i), ICON_Y + 8 * (1 - v),
-        (0.6 + 0.4 * v) * (pressed ? 1 - 0.22 * now.press : 1), pressed ? look.lit(tb.accent) : look.ink);
+        (0.6 + 0.4 * v) * (pressed ? 1 - 0.22 * now.press : 1), pressed ? look.lit : look.ink);
       c.globalAlpha = 1;
     });
   }
@@ -267,11 +272,13 @@ export function createNotchBar(host, opts) {
   function readLook() {
     var cs = getComputedStyle(host);
     var v = function (k, d) { return cs.getPropertyValue(k).trim() || d; };
-    var dark = v('--nb-dark', '0') === '1';
+    var accent = v('--nb-accent', '#c2591b');
+    var grad = v('--accent-grad', '').match(/#[0-9a-f]{6}/gi) || [];
     look = {
       bar: v('--nb-bar', '#fff'), ink: v('--nb-ink', '#6b7280'), line: v('--nb-line', '#fff'),
       shade: parseFloat(v('--nb-shade', '.07')),
-      lit: function (hex) { return dark ? '#fff' : hex; } // deep accents disappear on a dark bar
+      accent: accent, on: v('--nb-on-accent', '#fff'), lit: v('--nb-lit', accent),
+      fill: grad.length > 1 ? [grad[0], grad[grad.length - 1]] : [accent, accent]
     };
   }
   function measure() {
