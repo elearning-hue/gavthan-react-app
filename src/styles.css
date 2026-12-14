@@ -147,10 +147,11 @@ body{
 }
 
 .hdr{
-  /* Solid, NOT backdrop-filter: a filtered header becomes the containing block for
-     the fixed mobile bottom-nav, which then pins to the header (top) instead of the
-     viewport bottom. Keep it plain so the bottom bar anchors to the screen. */
-  background:var(--surface);
+  /* A backdrop-filter makes this the containing block for position:fixed children, so
+     nothing pinned to the screen may live in here (the bottom tab bar is a sibling). */
+  background:var(--glass);
+  backdrop-filter:var(--glass-blur);
+  -webkit-backdrop-filter:var(--glass-blur);
   border-bottom:1px solid var(--border);
   padding:9px 14px;
   padding-top:max(9px,env(safe-area-inset-top));
@@ -518,7 +519,44 @@ select{appearance:none;-webkit-appearance:none;
 .search-row input{flex:1;min-width:90px}
 
 /* ── User cards ─────────────────────────────────────────────────────────── */
-.usr-card{background:var(--surface);border:1px solid var(--border);border-radius:11px;padding:11px;margin-bottom:9px;display:flex;align-items:center;gap:9px;flex-wrap:wrap;box-shadow:var(--shadow-sm)}
+/* Staff list: one quiet row per person, details and actions on tap. */
+.card.stf{padding:0;overflow:hidden}
+.stf-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px}
+.stf-head .ttl{font-size:15px}
+.btn.stf-add{width:44px;height:44px;padding:0;flex-shrink:0}
+.stf-item{border-top:1px solid var(--border)}
+.stf-item.open{background:var(--surface-2)}
+.stf-row{
+  display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 16px;
+  background:none;border:none;color:var(--text);font-family:inherit;text-align:left;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.stf-row:active{background:var(--surface-2)}
+.stf-row:focus-visible,.stf-act:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.stf-who{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.stf-name{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.stf-you{font-weight:400;color:var(--text-2)}
+.stf-sub{font-size:13px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.stf-when{font-size:12px;color:var(--text-2);white-space:nowrap}
+.stf-when.on{color:var(--green);font-weight:600}
+.stf-caret{display:inline-flex;color:var(--text-3)}
+.stf-item.open .stf-caret{transform:rotate(180deg)}
+.stf-more{padding:0 16px 16px}
+.stf-more dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:13px;margin-bottom:12px}
+.stf-more dt{color:var(--text-2)}
+.stf-more dd{min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.stf-acts{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1px;
+  background:var(--border);border:1px solid var(--border);border-radius:12px;overflow:hidden;
+}
+.stf-act{
+  display:flex;align-items:center;gap:12px;min-height:48px;padding:0 14px;
+  background:var(--surface);border:none;color:var(--text);
+  font-family:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer;
+}
+.stf-act svg{color:var(--text-2)}
+.stf-act:hover{background:var(--surface-2)}
+.stf-act.danger,.stf-act.danger svg{color:var(--red)}
 
 /* ── Spinner ────────────────────────────────────────────────────────────── */
 .spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.4);border-top-color:currentColor;border-radius:50%;animation:sp .6s linear infinite;vertical-align:middle;margin-right:5px}
@@ -973,47 +1011,55 @@ input,select{border-radius:10px}
    ========================================================================== */
 html,body{overflow-x:hidden}
 
+/* Settings sections (Manager, Customers, Staff, General) */
+.set-seg{margin-bottom:12px}
+.set-seg .seg-b{min-height:40px;padding:8px 4px}
+
+/* Floating-notch tab bar. Drawn on a canvas by notch-bar.js; 56px of it is headroom for
+   the circle, 64px is the bar, the rest fills the home-indicator area. */
+.notchbar{
+  --nb-bar:#ffffff;--nb-ink:#5f6675;--nb-line:rgba(255,255,255,.9);--nb-shade:.07;--nb-dark:0;
+  position:fixed;left:50%;bottom:0;z-index:60;transform:translateX(-50%);
+  width:100%;max-width:560px;height:calc(120px + env(safe-area-inset-bottom));
+  pointer-events:none;
+}
+:root[data-theme="dark"] .notchbar{--nb-bar:#222329;--nb-ink:#a9adb8;--nb-line:rgba(255,255,255,.16);--nb-shade:.4;--nb-dark:1}
+.notchbar canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.notchbar-row{position:absolute;left:16px;right:16px;top:56px;height:64px;display:flex}
+.notchbar-row button{
+  flex:1;min-width:0;display:flex;align-items:flex-end;justify-content:center;padding:0 2px 8px;
+  background:none;border:none;border-radius:12px;pointer-events:auto;cursor:pointer;
+  font:500 11px/1.2 var(--font-ui);color:var(--nb-ink);white-space:nowrap;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;
+}
+.notchbar-row button[aria-current]{color:var(--text);font-weight:600}
+.notchbar-row button:focus-visible{outline:2px solid var(--primary);outline-offset:-3px}
+@media (min-width:1024px){.notchbar{display:none}}
+
 @media (max-width:1023px){
   /* iOS Safari zooms the page when a focused field is under 16px — force 16px so
      tapping an input never zooms the whole UI. */
   input,select,textarea{font-size:16px}
 
-  /* Nav becomes a fixed bottom tab bar — icon over label, equal columns, within
-     the home-indicator safe area. */
-  .nav{
-    position:fixed;left:0;right:0;bottom:0;z-index:60;
-    display:flex;gap:0;justify-content:space-around;
-    background:var(--surface);
-    border-top:1px solid var(--border);
-    border-radius:0;padding:5px 4px;
-    padding-bottom:calc(5px + env(safe-area-inset-bottom));
-    box-shadow:0 -4px 20px rgba(0,0,0,.07);
-  }
-  :root[data-theme="dark"] .nav{box-shadow:0 -4px 16px rgba(0,0,0,.4)}
-  .nb{
-    flex:1;min-width:0;flex-direction:column;gap:3px;
-    padding:6px 2px;min-height:50px;border-radius:12px;
-    background:none;color:var(--text-3);font-weight:600;
-  }
-  .nb-ic{display:inline-flex}
-  .nb-ic svg{width:21px;height:21px}
-  .nb-tx{font-size:10px;line-height:1}
-  .nb.on{background:var(--primary-tint);color:var(--primary-ink);box-shadow:none}
-  .nb:hover:not(.on){background:none}
+  /* The rail's nav is for desktop; here the floating-notch bar takes over. */
+  .nav{display:none}
 
-  /* Content clears the fixed bar. */
-  .body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+  /* Content clears the bar and the circle floating above it. */
+  .body{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 
   /* Header: logo + account only (nav moved to the bottom). Keep it compact. */
   .hdr{gap:8px 10px}
-  .hdr-side{gap:8px}
+  /* A long name gives way (ellipsis) so Sign Out never runs off the screen. */
+  .hdr-side{gap:8px;flex-shrink:1;min-width:0}
+  .acct-name{min-width:0}
+  .hdr-side > :not(.acct),.acct > :not(.acct-name){flex-shrink:0}
 
   /* Comfortable touch targets. */
   .btn{min-height:42px}
   .xs{min-height:36px;padding:8px 11px}
   .qb,.mi-pick .qb{width:34px;height:34px}
   .theme-toggle{width:36px;height:36px}
-  .nb,.btn,.ccard,.mi-pick,.cats button{touch-action:manipulation}
+  .btn,.ccard,.mi-pick,.cats button,.stf-row,.stf-act,.seg-b{touch-action:manipulation}
 
   /* Order/menu rows a touch roomier for tapping. */
   .mi-pick{padding:14px 12px}
