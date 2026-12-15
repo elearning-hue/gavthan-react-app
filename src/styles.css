@@ -1054,7 +1054,7 @@ html,body{overflow-x:hidden}
      tapping an input never zooms the whole UI. */
   input,select,textarea{font-size:16px}
 
-  /* The rail's nav is for desktop; here the floating-notch bar takes over. */
+  /* The rail's nav is for desktop; here the liquid bar (liquid-bar.js) takes over. */
   .nav{display:none}
 
   /* Content clears the bar and the circle floating above it. */
