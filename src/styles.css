@@ -835,59 +835,11 @@ body{top:0!important;position:static!important}
   background:var(--primary-tint);color:var(--primary-ink);
   border:1px solid rgba(var(--primary-rgb),.32);
 }
-/* Accent theme cards — spatial 3D tone orb + name */
-.acc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.acc-card{
-  display:flex;flex-direction:column;align-items:center;gap:8px;
-  padding:11px 6px;border-radius:14px;
-  border:1px solid var(--border);background:var(--surface-2);
-  cursor:pointer;transition:border-color .15s,background .15s,transform .12s,box-shadow .15s;
-}
-.acc-card:hover{border-color:var(--border-strong);transform:translateY(-1px)}
-.acc-card.on{border-color:var(--primary);background:var(--primary-tint);box-shadow:0 0 0 2px rgba(var(--primary-rgb),.18)}
-.acc-orb{
-  position:relative;width:38px;height:38px;border-radius:50%;
-  box-shadow:inset 0 1px 2px rgba(255,255,255,.48), inset 0 -2px 4px rgba(0,0,0,.22), 0 3px 10px rgba(0,0,0,.14);
-}
-.acc-ck{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
-.acc-nm{font-size:11.5px;font-weight:600;color:var(--text)}
-/* Aurora mesh gradient theme cards */
-.grad-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.grad-card{
-  display:flex;flex-direction:column;gap:7px;padding:6px;border-radius:14px;
-  border:1px solid var(--border);background:var(--surface-2);
-  cursor:pointer;transition:border-color .15s,background .15s,transform .12s,box-shadow .15s;
-}
-.grad-card:hover{border-color:var(--border-strong);transform:translateY(-1px)}
-.grad-card.on{border-color:var(--primary);background:var(--primary-tint);box-shadow:0 0 0 2px rgba(var(--primary-rgb),.18)}
-.grad-prev{
-  position:relative;width:100%;height:56px;border-radius:10px;overflow:hidden;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 0 1px rgba(0,0,0,.10);
-}
-.grad-prev .acc-ck{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
-.grad-card .acc-nm{text-align:center}
-/* Custom colour studio — hex pill + 12 perceptual spectrum orbs */
-.appear-custom-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;margin-bottom:10px}
-.color-pick-pill{
-  position:relative;display:inline-flex;align-items:center;gap:7px;
-  padding:5px 10px 5px 7px;border-radius:999px;
-  background:var(--surface-2);border:1px solid var(--border-strong);
-  cursor:pointer;flex-shrink:0;transition:border-color .15s,box-shadow .15s;
-}
-.color-pick-pill:hover{border-color:var(--primary)}
-.color-pick-pill.on{border-color:var(--primary);background:var(--primary-tint);box-shadow:0 0 0 2px rgba(var(--primary-rgb),.16)}
-.color-pick-dot{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.18);box-shadow:inset 0 1px 1px rgba(255,255,255,.35)}
-.color-pick-hex{font-family:var(--font-mono);font-size:11px;font-weight:600;color:var(--text)}
-.color-pick-pill input[type="color"]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;min-height:0;border:none;padding:0}
-.mat-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
-.mat{
-  aspect-ratio:1;border-radius:50%;border:2px solid transparent;cursor:pointer;
-  display:flex;align-items:center;justify-content:center;
-  box-shadow:inset 0 1px 2px rgba(255,255,255,.38), 0 2px 6px rgba(0,0,0,.12);
-  transition:transform .14s cubic-bezier(.2,.8,.2,1),box-shadow .15s;
-}
-.mat:hover{transform:scale(1.1)}
-.mat.on{border-color:var(--surface);box-shadow:0 0 0 2.5px var(--text), 0 4px 12px rgba(0,0,0,.22);transform:scale(1.06)}
+/* Theme row: label + optical switch */
+.appear-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px}
+.appear-row-v{font-size:14px;font-weight:600;color:var(--text)}
+theme-switch{--ring-color:rgba(var(--primary-rgb),.45)}
+color-pipette{--ring-color:rgba(var(--primary-rgb),.7);margin-top:4px}
 
 /* ── Nav rows: an icon + label, compact pill on mobile, full rows in the sidebar ── */
 .nb{display:inline-flex;align-items:center;gap:7px}
