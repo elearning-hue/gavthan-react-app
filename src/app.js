@@ -22,7 +22,7 @@ import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import * as XLSX from 'xlsx';
 import { ESCPOS, ThermalPrinter } from './thermal-print.js';
-import { createNotchBar } from './notch-bar.js';
+import { createLiquidBar } from './liquid-bar.js';
 import { validUpiQr, payeeOf, upiLinkFor, qrModules, qrPngDataUrl, readQrFromFile } from './upi-qr.js';
 
 // ── Bind the names the original code references as globals ──
@@ -1770,7 +1770,7 @@ function App(props){
       (tab==='users'||tab==='general')&&superAdmin&&h(UsersTab,{view:tab,users,currentUid:user.id,currentEmail:user.email,superAdmin:superAdmin,addUser,toggleUserActive,changeUserRole,sendReset,deleteUser,setUserPhone,setUserPassword,sessionTimeout,saveSessionTimeout,upiId,upiQrText,saveUpiQr,backupDatabase,restoreFromBackup,driveInterval,saveDriveInterval,driveLast})
     )),
     // Phones and tablets. Outside .hdr: its frosted backdrop-filter would capture position:fixed.
-    h(NotchBar,{tabs:tabs,active:navId,onSelect:goNav}),
+    h(LiquidBar,{tabs:tabs,active:navId,onSelect:goNav,onSearch:focusSearch}),
     billCust&&h(BillModal,{cust:billCust,cats,previewBillNo:previewBillNo,upiId:upiId,upiQrText:upiQrText,onClose:function(){setBillId(null);},
       updateCustomer:updateCustomer,
       onSavePhone:function(ph){
@@ -1783,27 +1783,32 @@ function App(props){
 }
 
 // ── BOTTOM TAB BAR (phones/tablets) ────────────────
-// Thin React wrapper; the bar and its animation live in notch-bar.js.
-var BAR_TABS={
-  orders:{icon:'receipt'},
-  history:{icon:'history'},
-  menu:{icon:'menu'},
-  settings:{icon:'settings'}
-};
-function NotchBar(props){
+// Thin React wrapper; the bar and its motion live in liquid-bar.js.
+var BAR_ICON={orders:'receipt',history:'history',menu:'menu',settings:'settings'};
+// The search orb jumps to the current page's own search field (inputs marked data-search).
+function focusSearch(){
+  var el=document.querySelector('.body [data-search]');
+  if(!el)return;
+  el.focus({preventScroll:true});
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function LiquidBar(props){
   var host=React.useRef(null),bar=React.useRef(null),live=React.useRef(props);
   live.current=props;
   var ids=props.tabs.map(function(tb){return tb[0];});
   var active=Math.max(0,ids.indexOf(props.active));
   useEffect(function(){
-    bar.current=createNotchBar(host.current,{
-      active:active,
-      tabs:props.tabs.map(function(tb){return Object.assign({label:t(tb[1])},BAR_TABS[tb[0]]);}),
-      onChange:function(i){live.current.onSelect(live.current.tabs[i][0]);}
+    bar.current=createLiquidBar(host.current,{
+      active:active,searchLabel:t('Search'),
+      tabs:props.tabs.map(function(tb){return {label:t(tb[1]),icon:BAR_ICON[tb[0]]};}),
+      onChange:function(i){live.current.onSelect(live.current.tabs[i][0]);},
+      onSearch:function(){live.current.onSearch();}
     });
     return function(){bar.current.destroy();bar.current=null;};
   },[ids.join()]);
   useEffect(function(){bar.current.select(active,{silent:true});},[active]);
+  // The orb only appears on pages that have a search field.
+  useEffect(function(){if(bar.current)bar.current.setSearch(!!document.querySelector('.body [data-search]'));});
   return h('nav',{ref:host,'aria-label':'Main'});
 }
 
@@ -1817,7 +1822,7 @@ function OrdersTab(props){
   return h('div',null,
     menuErr&&h('div',{style:{background:'#FEF2F2',color:'#991B1B',border:'1px solid #FECACA',borderRadius:8,padding:'10px 12px',marginBottom:8,fontSize:12}},menuErr),
     onNew&&h('button',{className:'btn btn-a',style:{marginBottom:8},onClick:onNew},btn('plus','New order')),
-    h('input',{placeholder:t('Search customer / room…'),value:q,onChange:function(e){setQ(e.target.value);},style:{marginBottom:8}}),
+    h('input',{'data-search':'',type:'search',placeholder:t('Search customer / room…'),value:q,onChange:function(e){setQ(e.target.value);},style:{marginBottom:8}}),
     list.length===0&&h('div',{className:'empty card'},t('No active customers. Tap New order to add.')),
     list.map(function(c){
       return h('div',{key:c.id,className:'ccard'+(c.id===selId?' sel':''),onClick:function(){setSelId(c.id===selId?null:c.id);}},
@@ -2101,7 +2106,7 @@ function NewTab(props){
     pastCustomers.length>0&&h('div',{className:'card'},
       h('div',{className:'ttl'},'Repeat Customer?'),
       h('div',{className:'muted',style:{fontSize:11,marginBottom:6}},'Search by name or phone — fills the form automatically.'),
-      h('input',{placeholder:'Type name or phone (min 2 chars)…',value:search,onChange:function(e){setSearch(e.target.value);}}),
+      h('input',{'data-search':'',type:'search',placeholder:'Type name or phone (min 2 chars)…',value:search,onChange:function(e){setSearch(e.target.value);}}),
       matches.length>0&&h('div',{style:{marginTop:6,maxHeight:160,overflowY:'auto',border:'1px solid var(--border)',borderRadius:6}},
         matches.map(function(c){
           return h('div',{key:c.id,style:{padding:'6px 10px',borderBottom:'1px solid var(--surface-2)',cursor:'pointer',fontSize:12},onClick:function(){pickCustomer(c);}},
@@ -2347,7 +2352,7 @@ function HistoryTab(props){
           years.map(function(y){return h('option',{key:y,value:y},y);}))
       ),
       h('div',{className:'search-row',style:{marginTop:6}},
-        h('input',{placeholder:t('Search customer / room…'),value:searchName,onChange:function(e){setSearchName(e.target.value);},style:{flex:2}}),
+        h('input',{'data-search':'',type:'search',placeholder:t('Search customer / room…'),value:searchName,onChange:function(e){setSearchName(e.target.value);},style:{flex:2}}),
         staffList.length>0&&h('select',{value:selStaff,onChange:function(e){setSelStaff(e.target.value);},style:{flex:1,minWidth:0}},
           h('option',{value:'all'},'All Staff'),
           staffList.map(function(u){return h('option',{key:u.id,value:u.email},initCap(u.display_name||u.email.split('@')[0]));})
@@ -2610,7 +2615,7 @@ function CustomersTab(props){
     h('div',{className:'card'},
       h('div',{className:'ttl'},'Customers'),
       h('div',{className:'muted',style:{fontSize:11,marginBottom:8}},'Grouped by customer name — one row per customer showing their total lifetime business. Unnamed / placeholder orders are grouped into a single walk-in row.'),
-      h('input',{placeholder:'Search by name or phone…',value:q,onChange:function(e){setQ(e.target.value);},style:{marginBottom:8}}),
+      h('input',{'data-search':'',type:'search',placeholder:'Search by name or phone…',value:q,onChange:function(e){setQ(e.target.value);},style:{marginBottom:8}}),
       h('div',{className:'row',style:{gap:6,marginBottom:8}},
         h('span',{className:'muted',style:{fontSize:11,flexShrink:0}},'Sort by'),
         h('select',{value:sortBy,onChange:function(e){setSortBy(e.target.value);},'aria-label':'Sort customers'},

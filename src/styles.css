@@ -1015,27 +1015,39 @@ html,body{overflow-x:hidden}
 .set-seg{margin-bottom:12px}
 .set-seg .seg-b{min-height:40px;padding:8px 4px}
 
-/* Floating-notch tab bar. Drawn on a canvas by notch-bar.js; 56px of it is headroom for
-   the circle, 64px is the bar, the rest fills the home-indicator area. */
-.notchbar{
-  --nb-bar:#ffffff;--nb-ink:#5f6675;--nb-line:rgba(255,255,255,.9);--nb-shade:.07;
-  --nb-accent:var(--primary);--nb-on-accent:var(--on-primary);--nb-lit:var(--primary-ink);
-  position:fixed;left:50%;bottom:0;z-index:60;transform:translateX(-50%);
-  width:100%;max-width:560px;height:calc(120px + env(safe-area-inset-bottom));
-  pointer-events:none;
+/* "Liquid scroll split" bottom bar, built by liquid-bar.js. The frosted layer is clipped to
+   the shape traced from a signed distance field; canvases draw the shadow and the rim. */
+.lbar{
+  --lb-glass:linear-gradient(180deg,rgba(255,253,249,.74),rgba(250,244,236,.6));
+  --lb-pill:var(--primary-tint-2);--lb-dot:var(--primary);
+  --lb-sheen:rgba(255,255,255,.42);--lb-rim:rgba(255,255,255,.95);--lb-edge:rgba(70,50,30,.10);
+  --lb-shadow-1:rgba(60,40,20,.10);--lb-shadow-2:rgba(60,40,20,.16);
+  position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;
+  width:min(348px,calc(100vw - 24px));height:64px;transform:translateX(-50%);
 }
-:root[data-theme="dark"] .notchbar{--nb-bar:#222329;--nb-ink:#a9adb8;--nb-line:rgba(255,255,255,.16);--nb-shade:.4}
-.notchbar canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.notchbar-row{position:absolute;left:16px;right:16px;top:56px;height:64px;display:flex}
-.notchbar-row button{
-  flex:1;min-width:0;display:flex;align-items:flex-end;justify-content:center;padding:0 2px 8px;
-  background:none;border:none;border-radius:12px;pointer-events:auto;cursor:pointer;
-  font:500 11px/1.2 var(--font-ui);color:var(--nb-ink);white-space:nowrap;
+:root[data-theme="dark"] .lbar{
+  --lb-glass:linear-gradient(180deg,rgba(48,45,42,.70),rgba(32,30,28,.62));
+  --lb-sheen:rgba(255,255,255,.07);--lb-rim:rgba(255,255,255,.30);--lb-edge:rgba(0,0,0,.45);
+  --lb-shadow-1:rgba(0,0,0,.30);--lb-shadow-2:rgba(0,0,0,.45);
+}
+.lbar-shadow,.lbar-rim{position:absolute;left:-24px;top:-24px;width:calc(100% + 48px);height:112px;pointer-events:none}
+.lbar-glass{
+  position:absolute;inset:0;background:var(--lb-glass);
+  -webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
+}
+.lbar-pill{position:absolute;left:0;top:0;background:var(--lb-pill);pointer-events:none}
+.lbar-dot{position:absolute;left:0;top:0;width:4px;height:4px;border-radius:2px;background:var(--lb-dot);pointer-events:none}
+.lbar-tab,.lbar-orb{
+  position:absolute;padding:0;background:none;border:none;cursor:pointer;color:var(--text-2);
   touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;
 }
-.notchbar-row button[aria-current]{color:var(--text);font-weight:600}
-.notchbar-row button:focus-visible{outline:2px solid var(--primary);outline-offset:-3px}
-@media (min-width:1024px){.notchbar{display:none}}
+.lbar-tab svg{position:absolute;left:0;top:0}
+.lbar-label{position:absolute;left:50%;font:500 11px/13px var(--font-ui);white-space:nowrap;transform-origin:50% 0}
+.lbar-tab[aria-current]{color:var(--primary-ink)}
+.lbar-tab[aria-current] .lbar-label{color:var(--text);font-weight:600}
+.lbar-orb{left:0;top:0;width:56px;height:56px;border-radius:28px;display:flex;align-items:center;justify-content:center;color:var(--text)}
+.lbar-tab:focus-visible,.lbar-orb:focus-visible{outline:2px solid var(--primary);outline-offset:-2px;border-radius:14px}
+@media (min-width:1024px){.lbar{display:none}}
 
 @media (max-width:1023px){
   /* iOS Safari zooms the page when a focused field is under 16px — force 16px so
@@ -1046,7 +1058,7 @@ html,body{overflow-x:hidden}
   .nav{display:none}
 
   /* Content clears the bar and the circle floating above it. */
-  .body{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+  .body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 
   /* Header: logo + account only (nav moved to the bottom). Keep it compact. */
   .hdr{gap:8px 10px}
