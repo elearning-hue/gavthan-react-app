@@ -840,7 +840,11 @@ body{top:0!important;position:static!important}
 .appear-row-v{font-size:14px;font-weight:600;color:var(--text)}
 theme-switch{--ring-color:rgba(var(--primary-rgb),.45)}
 color-pipette{--ring-color:rgba(var(--primary-rgb),.7);margin-top:4px;margin-bottom:8px}
-lang-switch{--ring-color:rgba(var(--primary-rgb),.45)}
+lang-switch{--ring-color:rgba(var(--primary-rgb),.45);--lg-ink:var(--text);--lg-fill:rgba(120,120,128,.14);--lg-edge:rgba(0,0,0,.07)}
+:root[data-theme="dark"] lang-switch{
+  --lg-fill:rgba(255,255,255,.08);--lg-rim:rgba(255,255,255,.22);--lg-edge:rgba(255,255,255,.10);
+  --lg-thumb:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.16));
+}
 /* The pipette's shadow canvas overhangs its box; keep that from adding a scrollbar. */
 .appear-modal{overflow-x:hidden}
 

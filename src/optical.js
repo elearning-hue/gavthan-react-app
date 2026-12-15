@@ -252,19 +252,21 @@ ThemeSwitch.spec = {
 };
 
 // ── Language switch: English "A" ⇄ Marathi "अ", turned like a coin ──────────
-// Glacier light for English, saffron for Marathi.
+// Plain liquid glass, no tint: a clear frosted capsule and a clear thumb. The page
+// sets --lg-fill, --lg-thumb, --lg-ink and --lg-rim for light and dark.
 class LangSwitch extends OpticalSwitch {}
 LangSwitch.spec = {
   states: ['en', 'mr'],
-  css: '.ca.a{background:radial-gradient(circle at 34% 38%,rgba(190,236,255,.85),transparent 28%),radial-gradient(ellipse 60% 30% at 60% 66%,rgba(80,170,220,.55),transparent 70%),linear-gradient(115deg,#082334,#165a7a 55%,#3a9cc4)}'
-    + '.ca.b{background:radial-gradient(circle at 64% 38%,rgba(255,206,120,.9),transparent 28%),radial-gradient(ellipse 60% 30% at 40% 66%,rgba(255,120,30,.6),transparent 70%),linear-gradient(135deg,#3a1402,#a8480c 58%,#ef8a1e)}'
-    + '.ta{background:radial-gradient(circle at 36% 28%,#fff 0%,#eefaff 34%,#b6e2f4 80%,#7cc2e0 100%)}'
-    + '.tb{background:radial-gradient(circle at 36% 28%,#fff 0%,#fff1dc 32%,#ffc274 78%,#f08a1e 100%)}'
-    + '.g{font:600 15px/1 var(--font-ui,system-ui,sans-serif);text-anchor:middle;dominant-baseline:central}'
+  css: '.cap{background:var(--lg-fill,rgba(255,255,255,.28));-webkit-backdrop-filter:blur(12px) saturate(1.8);backdrop-filter:blur(12px) saturate(1.8);'
+    + 'box-shadow:inset 0 1px 0 var(--lg-rim,rgba(255,255,255,.85)),inset 0 -1px 0 rgba(0,0,0,.06),inset 0 0 0 1px var(--lg-edge,rgba(0,0,0,.08)),0 1px 2px rgba(0,0,0,.06),0 4px 12px rgba(0,0,0,.06)}'
+    + '.ca{display:none}'
+    + '.ta,.tb{background:var(--lg-thumb,linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.78)))}'
+    + '.thumb{box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 .5px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.14),0 3px 8px rgba(0,0,0,.12)}'
+    + '.g{font:600 15px/1 var(--font-ui,system-ui,sans-serif);text-anchor:middle;dominant-baseline:central;fill:var(--lg-ink,#1f2430)}'
     + '.g.mr{font-family:"Kohinoor Devanagari","Noto Sans Devanagari","Mangal",var(--font-ui,system-ui),sans-serif;font-size:16px}',
   emblem: '<svg viewBox="0 0 24 24" aria-hidden="true">'
-    + '<g class="en"><text class="g" x="12" y="12.5" fill="#0d4a66">A</text></g>'
-    + '<g class="mr"><text class="g mr" x="12" y="13" fill="#7a2c00">अ</text></g>'
+    + '<g class="en"><text class="g" x="12" y="12.5">A</text></g>'
+    + '<g class="mr"><text class="g mr" x="12" y="13">अ</text></g>'
     + '</svg>',
   bind: function (root) { return { en: root.querySelector('g.en'), mr: root.querySelector('g.mr') }; },
   // The glyph turns edge-on, swaps script at the half-way point and turns back.
