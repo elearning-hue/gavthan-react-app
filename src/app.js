@@ -22,7 +22,8 @@ import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import * as XLSX from 'xlsx';
 import { ESCPOS, ThermalPrinter } from './thermal-print.js';
-import { createNotchBar } from './notch-bar.js';
+import { createLiquidBar } from './liquid-bar.js';
+import { PIGMENTS } from './optical.js'; // also registers <theme-switch> and <color-pipette>
 import { validUpiQr, payeeOf, upiLinkFor, qrModules, qrPngDataUrl, readQrFromFile } from './upi-qr.js';
 
 // ── Bind the names the original code references as globals ──
@@ -301,37 +302,11 @@ function bestOnColor(hex,hex2){
 }
 function darken(h,f){var lch=rgbToOklch.apply(null,hexRgb(h));return oklchHex(Math.max(0.08,lch[0]-f*0.42),lch[1]*1.04,lch[2]);}
 
-// ── Curated 2026 Solid Palettes & Spectrum ─────────────────────────────────
-var ACCENTS=[
-  {k:'terracotta',n:'Terracotta',p:'#c2591b'},
-  {k:'indigo',n:'Indigo',p:'#5b61f6'},
-  {k:'forest',n:'Forest',p:'#15804b'},
-  {k:'ocean',n:'Ocean',p:'#0284c7'},
-  {k:'plum',n:'Plum',p:'#8b5cf6'},
-  {k:'rose',n:'Rose',p:'#e11d48'},
-  {k:'crimson',n:'Crimson',p:'#c81e32'},
-  {k:'amber',n:'Amber',p:'#d97706'},
-  {k:'lime',n:'Lime',p:'#65a30d'},
-  {k:'teal',n:'Teal',p:'#0d9488'},
-  {k:'blue',n:'Blue',p:'#2563eb'},
-  {k:'slate',n:'Slate',p:'#475569'}
-];
-// 12 perceptual spectrum stops for quick custom colour selection (plus native picker).
-var SPECTRUM=[
-  '#e11d48','#f97316','#eab308','#65a30d',
-  '#10b981','#0d9488','#06b6d4','#2563eb',
-  '#6366f1','#8b5cf6','#d946ef','#475569'
-];
-function swatchPreviewCss(p){
-  var lch=rgbToOklch.apply(null,hexRgb(p));
-  var hi=oklchHex(Math.min(0.84,lch[0]+0.16),Math.max(0.04,lch[1]*0.82),(lch[2]+18)%360);
-  var lo=oklchHex(Math.max(0.28,lch[0]-0.16),lch[1]*0.95,(lch[2]+344)%360);
-  return 'radial-gradient(circle at 30% 26%, '+hi+' 0%, '+p+' 54%, '+lo+' 100%)';
-}
-function findAccent(k){for(var i=0;i<ACCENTS.length;i++)if(ACCENTS[i].k===k)return ACCENTS[i];return ACCENTS[0];}
-function getAccent(){try{return localStorage.getItem('gv-accent')||'terracotta';}catch(e){return 'terracotta';}}
-function getCustomHex(){try{return (localStorage.getItem('gv-accent-hex')||'#2563eb').toLowerCase();}catch(e){return '#2563eb';}}
-function accentHex(k){return k==='custom'?getCustomHex():findAccent(k).p;}
+// ── Accent: one of four optical pigments (Sky, Violet, Coral, Amber) ───────
+// Anything else saved on this device from older versions falls back to Amber.
+function pigmentOf(k){for(var i=0;i<PIGMENTS.length;i++)if(PIGMENTS[i].k===k)return PIGMENTS[i];return null;}
+function getAccent(){var k;try{k=localStorage.getItem('gv-accent');}catch(e){}return pigmentOf(k)?k:'amber';}
+function accentHex(k){return (pigmentOf(k)||pigmentOf('amber')).hex;}
 
 // Apply OKLCH-calibrated accent tokens + subtle hue-tinted neutrals + contrast-safe ink.
 function setAccentVars(hex,opts){
@@ -389,109 +364,32 @@ function applyAccent(k){
     +'var(--bg)');
 }
 
-// ── 2026 Aurora Mesh Gradients (20 curated harmonic palettes) ─────────────
-// Each entry defines 3 aurora stops (s) + a vivid primary accent (a) + a crisp
-// 2-stop button gradient (b). Rendered as soft multi-point mesh backdrops.
-var GRADIENTS=[
-  {k:'rose',n:'Rose',a:'#e11d74',s:['#241654','#9d3091','#ff8fab'],b:['#be185d','#e11d48']},
-  {k:'dusk',n:'Dusk',a:'#6d4ce8',s:['#1b236b','#6d4ce8','#ff8c69'],b:['#5b3fe0','#7c3aed']},
-  {k:'sunset',n:'Sunset',a:'#ea580c',s:['#431458','#c2410c','#fbbf24'],b:['#dc2626','#ea580c']},
-  {k:'tangerine',n:'Tangerine',a:'#ea580c',s:['#c2410c','#f97316','#fde047'],b:['#c2410c','#ea580c']},
-  {k:'amber',n:'Amber',a:'#d97706',s:['#78350f','#d97706','#fde68a'],b:['#b45309','#d97706']},
-  {k:'candy',n:'Candy',a:'#a855f7',s:['#7e22ce','#ec4899','#fbcfe8'],b:['#7e22ce','#db2777']},
-  {k:'blush',n:'Blush',a:'#4f46e5',s:['#3730a3','#60a5fa','#f5d0fe'],b:['#4338ca','#4f46e5']},
-  {k:'reef',n:'Reef',a:'#0d9488',s:['#0f4c75','#14b8a6','#a5f3fc'],b:['#0369a1','#0d9488']},
-  {k:'lagoon',n:'Lagoon',a:'#0284c7',s:['#0c2d6b','#0284c7','#67e8f9'],b:['#1d4ed8','#0284c7']},
-  {k:'neon',n:'Neon',a:'#7c3aed',s:['#13112b','#7c3aed','#22d3ee'],b:['#6d28d9','#c026d3']},
-  {k:'ember',n:'Ember',a:'#dc2626',s:['#450a0a','#dc2626','#fb923c'],b:['#b91c1c','#dc2626']},
-  {k:'peach',n:'Peach',a:'#e11d48',s:['#881337','#fb7185','#fed7aa'],b:['#be123c','#e11d48']},
-  {k:'sky',n:'Sky',a:'#2563eb',s:['#1e3a8a','#3b82f6','#bae6fd'],b:['#1d4ed8','#0284c7']},
-  {k:'mint',n:'Mint',a:'#059669',s:['#064e3b','#10b981','#a7f3d0'],b:['#047857','#059669']},
-  {k:'horizon',n:'Horizon',a:'#2563eb',s:['#0f172a','#2563eb','#f59e0b'],b:['#1e40af','#0284c7']},
-  {k:'lime',n:'Lime',a:'#65a30d',s:['#1a2e05','#65a30d','#d9f99d'],b:['#3f6212','#4d7c0f']},
-  {k:'orchid',n:'Orchid',a:'#c026d3',s:['#4a044e','#db2777','#f9a8d4'],b:['#a21caf','#db2777']},
-  {k:'citrus',n:'Citrus',a:'#0284c7',s:['#1e3a8a','#06b6d4','#fde047'],b:['#0369a1','#0284c7']},
-  {k:'absinthe',n:'Absinthe',a:'#0d9488',s:['#042f2e','#0d9488','#bef264'],b:['#0f766e','#0d9488']},
-  {k:'ultraviolet',n:'Ultraviolet',a:'#7c3aed',s:['#2e1065','#7c3aed','#f472b6'],b:['#6d28d9','#9333ea']}
-];
-function gradMeshCss(s){
-  return 'radial-gradient(circle at 18% 18%, '+s[2]+' 0%, transparent 62%),'
-    +'radial-gradient(circle at 86% 84%, '+s[0]+' 0%, transparent 64%),'
-    +'linear-gradient(145deg, '+s[0]+' 0%, '+s[1]+' 55%, '+s[2]+' 100%)';
-}
-function findGradient(k){for(var i=0;i<GRADIENTS.length;i++)if(GRADIENTS[i].k===k)return GRADIENTS[i];return GRADIENTS[0];}
-function getMode(){try{return localStorage.getItem('gv-mode')==='gradient'?'gradient':'colour';}catch(e){return 'colour';}}
-function getGradientKey(){try{return localStorage.getItem('gv-gradient')||'rose';}catch(e){return 'rose';}}
-
-function applyGradient(k){
-  var g=findGradient(k),s=document.documentElement.style;
-  var dark=isDarkTheme();
-  var b0=g.b[0],b1=g.b[1];
-  if(dark){
-    var l0=rgbToOklch.apply(null,hexRgb(b0)),l1=rgbToOklch.apply(null,hexRgb(b1));
-    b0=oklchHex(Math.max(0.48,Math.min(0.76,l0[0]<0.48?l0[0]+0.10:l0[0])),Math.min(0.21,l0[1]),l0[2]);
-    b1=oklchHex(Math.max(0.52,Math.min(0.80,l1[0]<0.52?l1[0]+0.10:l1[0])),Math.min(0.21,l1[1]),l1[2]);
-  }
-  setAccentVars(g.a,{onColor:bestOnColor(b0,b1)});
-  s.setProperty('--accent-grad','linear-gradient(135deg, '+b0+' 0%, '+b1+' 100%)');
-  var c0=g.s[0],c1=g.s[1],c2=g.s[2];
-  s.setProperty('--page-grad',
-    'radial-gradient(980px 660px at 96% -8%, rgba('+rgbStr(c1)+','+(dark?'.22':'.13')+'), transparent 58%),'
-    +'radial-gradient(880px 620px at -6% 106%, rgba('+rgbStr(c2)+','+(dark?'.16':'.11')+'), transparent 58%),'
-    +'radial-gradient(760px 520px at 50% 45%, rgba('+rgbStr(c0)+','+(dark?'.18':'.04')+'), transparent 66%),'
-    +'var(--bg)');
-}
-function applyActivePalette(){
-  if(getMode()==='gradient')applyGradient(getGradientKey());
-  else applyAccent(getAccent());
-}
+function applyActivePalette(){applyAccent(getAccent());}
 function applyTheme(t){
   document.documentElement.setAttribute('data-theme',t);
   applyActivePalette();
 }
-applyTheme(getTheme()); // run at import time before first paint
-if(window.matchMedia){
-  try{
-    var _mq=window.matchMedia('(prefers-color-scheme: dark)');
-    var _onMq=function(){if(getThemePref()==='system')applyTheme(_mq.matches?'dark':'light');};
-    if(_mq.addEventListener)_mq.addEventListener('change',_onMq);
-    else if(_mq.addListener)_mq.addListener(_onMq);
-  }catch(e){}
-}
+// Light or dark only. A device that never chose keeps what its OS showed on first run.
+var _theme0=getTheme();
+try{
+  if(!localStorage.getItem('gh-theme'))localStorage.setItem('gh-theme',_theme0);
+  ['gv-mode','gv-gradient','gv-accent-hex'].forEach(function(k){localStorage.removeItem(k);}); // retired options
+}catch(e){}
+applyTheme(_theme0); // run at import time before first paint
 
-// Theme preference: light | dark | system (system follows the OS, stored as "no key").
-function getThemePref(){try{var v=localStorage.getItem('gh-theme');if(v==='dark'||v==='light')return v;}catch(e){}return 'system';}
-function osTheme(){return (window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}
-
-// Appearance picker — contemporary 2026 studio with live stage preview,
-// Light/Dark/System polarity, curated perceptual palettes, custom hue studio,
-// and aurora mesh gradients. Persisted in localStorage.
+// Appearance — optical theme switch and colour pipette, over a live preview.
 function AppearanceModal(props){
-  var _t=useState(getThemePref());var theme=_t[0];var setTheme=_t[1];
+  var _t=useState(getTheme());var theme=_t[0];var setTheme=_t[1];
   var _a=useState(getAccent());var accent=_a[0];var setAccent=_a[1];
-  var _h=useState(getCustomHex());var customHex=_h[0];var setCustomHex=_h[1];
-  var _m=useState(getMode());var mode=_m[0];var setMode=_m[1];
-  var _gk=useState(getGradientKey());var gkey=_gk[0];var setGkey=_gk[1];
-  var _tab=useState(getMode());var tab=_tab[0];var setTab=_tab[1];
-  function pickTheme(nx){
-    try{if(nx==='system')localStorage.removeItem('gh-theme');else localStorage.setItem('gh-theme',nx);}catch(e){}
-    applyTheme(nx==='system'?osTheme():nx);setTheme(nx);
-  }
-  function pickAccent(k){try{localStorage.setItem('gv-accent',k);localStorage.setItem('gv-mode','colour');}catch(e){}applyAccent(k);setAccent(k);setMode('colour');}
-  function pickCustom(hx){
-    var norm=(hx||'#2563eb').toLowerCase();
-    try{localStorage.setItem('gv-accent-hex',norm);localStorage.setItem('gv-accent','custom');localStorage.setItem('gv-mode','colour');}catch(e){}
-    setCustomHex(norm);applyAccent('custom');setAccent('custom');setMode('colour');
-  }
-  function pickGradient(k){try{localStorage.setItem('gv-gradient',k);localStorage.setItem('gv-mode','gradient');}catch(e){}applyGradient(k);setGkey(k);setMode('gradient');}
-  var activeLabel=mode==='gradient'?findGradient(gkey).n:(accent==='custom'?customHex.toUpperCase():t(findAccent(accent).n));
-  function accCard(key,name,hex){
-    var on=mode==='colour'&&accent===key;
-    return h('button',{key:key,type:'button',className:'acc-card'+(on?' on':''),onClick:function(){pickAccent(key);}},
-      h('span',{className:'acc-orb',style:{background:swatchPreviewCss(hex)}},
-        on?h('span',{className:'acc-ck'},ic('check',13)):null),
-      h('span',{className:'acc-nm'},t(name)));
-  }
+  var sw=React.useRef(null),pp=React.useRef(null);
+  useEffect(function(){
+    var s=sw.current,p=pp.current;
+    function onTheme(e){var v=e.detail.value;try{localStorage.setItem('gh-theme',v);}catch(x){}applyTheme(v);setTheme(v);}
+    function onColour(e){var k=e.detail.value;try{localStorage.setItem('gv-accent',k);}catch(x){}applyAccent(k);setAccent(k);}
+    s.addEventListener('change',onTheme);p.addEventListener('change',onColour);
+    p.names=PIGMENTS.map(function(g){return t(g.n);});
+    return function(){s.removeEventListener('change',onTheme);p.removeEventListener('change',onColour);};
+  },[]);
   return h('div',{className:'ovl',onClick:props.onClose},
     h('div',{className:'modal appear-modal',style:{maxWidth:480},onClick:function(e){e.stopPropagation();}},
       h('div',{className:'mhdr'},
@@ -500,58 +398,22 @@ function AppearanceModal(props){
           h('span',{style:{fontWeight:600,fontSize:14,fontFamily:'var(--font-display)'}},t('Appearance'))),
         h('button',{className:'btn xs',onClick:props.onClose,'aria-label':'Close'},ic('x'))),
       h('div',{className:'mbody'},
-        // Live stage preview — shows canvas wash, card elevation, ink contrast & button sheen
         h('div',{className:'appear-prev'},
           h('div',{className:'appear-prev-card'},
             h('div',{className:'appear-prev-top'},
               h('span',{className:'appear-prev-l'},t("Today's Sales")),
-              h('span',{className:'appear-prev-chip'},activeLabel)),
+              h('span',{className:'appear-prev-chip'},t(pigmentOf(accent).n))),
             h('div',{className:'appear-prev-v'},'₹18,450'),
             h('div',{style:{display:'flex',alignItems:'center',gap:8,marginTop:11}},
               h('button',{type:'button',className:'btn btn-a xs'},btn('plus','New order')),
-              h('button',{type:'button',className:'btn xs'},btn('printer','KOT')),
-              h('span',{className:'appear-prev-pill'},t('Orders'))))),
-        h('div',{className:'addbx-lbl',style:{marginTop:16}},t('Theme')),
-        h('div',{className:'seg'},[
-          ['light','Light','sun'],
-          ['dark','Dark','moon'],
-          ['system','System','monitor']
-        ].map(function(o){
-          return h('button',{key:o[0],type:'button',className:'seg-b'+(theme===o[0]?' on':''),onClick:function(){pickTheme(o[0]);}},
-            ic(o[2],14),h('span',null,t(o[1])));
-        })),
-        // Colour / Gradient tabs
-        h('div',{className:'seg',style:{marginTop:14}},[
-          ['colour','Colour','palette'],
-          ['gradient','Gradient','sparkles']
-        ].map(function(o){
-          return h('button',{key:o[0],type:'button',className:'seg-b'+(tab===o[0]?' on':''),onClick:function(){setTab(o[0]);}},
-            ic(o[2],14),h('span',null,t(o[1])));
-        })),
-        tab==='colour'&&h('div',null,
-          h('div',{className:'addbx-lbl',style:{marginTop:15}},t('Colour scheme')),
-          h('div',{className:'acc-grid'},ACCENTS.map(function(a){return accCard(a.k,a.n,a.p);})),
-          h('div',{className:'appear-custom-hdr'},
-            h('div',null,
-              h('div',{className:'addbx-lbl',style:{marginBottom:2}},t('Custom colour')),
-              h('div',{className:'muted',style:{fontSize:11}},t('Tap a hue or pick any exact colour.'))),
-            h('label',{className:'color-pick-pill'+(mode==='colour'&&accent==='custom'?' on':''),title:t('Pick custom hue')},
-              h('span',{className:'color-pick-dot',style:{background:customHex}}),
-              h('span',{className:'color-pick-hex'},customHex.toUpperCase()),
-              h('input',{type:'color',value:customHex,onChange:function(e){pickCustom(e.target.value);},'aria-label':t('Pick custom hue')}))),
-          h('div',{className:'mat-grid'},SPECTRUM.map(function(hx){
-            var on=mode==='colour'&&accent==='custom'&&customHex===hx;
-            return h('button',{key:hx,type:'button',className:'mat'+(on?' on':''),style:{background:hx,color:bestOnColor(hx)},title:hx,
-              onClick:function(){pickCustom(hx);}}, on?ic('check',13):null);
-          }))),
-        tab==='gradient'&&h('div',null,
-          h('div',{className:'addbx-lbl',style:{marginTop:15}},t('Aurora mesh')),
-          h('div',{className:'grad-grid'},GRADIENTS.map(function(g){
-            var on=mode==='gradient'&&gkey===g.k;
-            return h('button',{key:g.k,type:'button',className:'grad-card'+(on?' on':''),onClick:function(){pickGradient(g.k);}},
-              h('span',{className:'grad-prev',style:{background:gradMeshCss(g.s)}}, on?h('span',{className:'acc-ck'},ic('check',14)):null),
-              h('span',{className:'acc-nm'},g.n));
-          })))
+              h('button',{type:'button',className:'btn xs'},btn('printer','KOT'))))),
+        h('div',{className:'appear-row'},
+          h('div',null,
+            h('div',{className:'addbx-lbl',style:{marginBottom:2}},t('Theme')),
+            h('div',{className:'appear-row-v'},t(theme==='dark'?'Dark':'Light'))),
+          h('theme-switch',{ref:sw,value:theme,'aria-label':t('Theme')})),
+        h('div',{className:'addbx-lbl',style:{marginTop:18}},t('Colour')),
+        h('color-pipette',{ref:pp,value:accent})
       )
     )
   );
@@ -570,7 +432,7 @@ var MR={
   'Orders':'ऑर्डर','History':'इतिहास','Menu':'मेनू','Cust':'ग्राहक','Customers':'ग्राहक','Manager':'व्यवस्थापक','Settings':'सेटिंग्ज','General':'सामान्य',
   // Account / appearance
   'Language':'भाषा','Theme':'थीम','Colours':'रंग','Appearance':'स्वरूप','Admin':'अ‍ॅडमिन','Staff':'कर्मचारी',
-  'Light':'उजळ','Dark':'गडद','System':'सिस्टम','Accent colour':'ठळक रंग','Colour':'रंग','Gradient':'ग्रेडियंट','Aurora mesh':'ऑरोरा मेश','Colour scheme':'रंगसंगती','Custom colour':'स्वतःची रंगसंगती','Custom':'स्वतःची','Tap a hue or pick any exact colour.':'रंग निवडा किंवा स्वतःचा अचूक रंग निवडा.','Pick custom hue':'रंग निवडा','Primary button':'मुख्य बटण','Accent':'ठळक','Sign Out':'साइन आउट',
+  'Light':'उजळ','Dark':'गडद','Sky':'आकाशी','Violet':'जांभळा','Coral':'प्रवाळ','Amber':'अंबर','System':'सिस्टम','Accent colour':'ठळक रंग','Colour':'रंग','Gradient':'ग्रेडियंट','Aurora mesh':'ऑरोरा मेश','Colour scheme':'रंगसंगती','Custom colour':'स्वतःची रंगसंगती','Custom':'स्वतःची','Tap a hue or pick any exact colour.':'रंग निवडा किंवा स्वतःचा अचूक रंग निवडा.','Pick custom hue':'रंग निवडा','Primary button':'मुख्य बटण','Accent':'ठळक','Sign Out':'साइन आउट',
   // Login
   'Mobile number':'मोबाइल नंबर','Password':'पासवर्ड','Your password':'तुमचा पासवर्ड','Sign in':'साइन इन','Signing in…':'साइन इन करत आहे…',
   'Use email instead':'त्याऐवजी ईमेल वापरा','Use mobile number instead':'त्याऐवजी मोबाइल नंबर वापरा','Forgot password?':'पासवर्ड विसरलात?',
@@ -603,14 +465,17 @@ function isMarathi(){return I18N_LANG==='mr';}
 function setLang(l){try{localStorage.setItem('gv-lang',l);}catch(e){}I18N_LANG=l;location.reload();}
 // Brand wordmark: Marathi spelling in Marathi mode, else English.
 function brandMark(){return I18N_LANG==='mr'?'गावठाण':'Gavthan';}
+// Language: the optical <lang-switch> (English A ⇄ Marathi अ). Switching reloads the
+// page in the new language, after the thumb has landed.
 function TranslateToggle(){
-  var on=I18N_LANG==='mr';
-  return h('button',{className:'theme-toggle tr'+(on?' on':''),translate:'no',
-    title:on?'Show original (English)':'मराठीत पहा','aria-label':'Toggle language',
-    onClick:function(){setLang(on?'en':'mr');}},
-    h('svg',{width:16,height:16,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':'true'},
-      h('path',{key:1,d:'m5 8 6 6'}),h('path',{key:2,d:'m4 14 6-6 2-3'}),h('path',{key:3,d:'M2 5h12'}),
-      h('path',{key:4,d:'M7 2h1'}),h('path',{key:5,d:'m22 22-5-10-5 10'}),h('path',{key:6,d:'M14 18h6'})));
+  var ref=React.useRef(null);
+  useEffect(function(){
+    var el=ref.current,timer=0;
+    function on(e){var v=e.detail.value;clearTimeout(timer);timer=setTimeout(function(){setLang(v);},450);}
+    el.addEventListener('change',on);
+    return function(){clearTimeout(timer);el.removeEventListener('change',on);};
+  },[]);
+  return h('lang-switch',{ref:ref,value:I18N_LANG,size:'sm',translate:'no','aria-label':'मराठी / Marathi',title:I18N_LANG==='mr'?'Show original (English)':'मराठीत पहा'});
 }
 
 // ── HELPERS ────────────────────────────────────────
@@ -1770,7 +1635,7 @@ function App(props){
       (tab==='users'||tab==='general')&&superAdmin&&h(UsersTab,{view:tab,users,currentUid:user.id,currentEmail:user.email,superAdmin:superAdmin,addUser,toggleUserActive,changeUserRole,sendReset,deleteUser,setUserPhone,setUserPassword,sessionTimeout,saveSessionTimeout,upiId,upiQrText,saveUpiQr,backupDatabase,restoreFromBackup,driveInterval,saveDriveInterval,driveLast})
     )),
     // Phones and tablets. Outside .hdr: its frosted backdrop-filter would capture position:fixed.
-    h(NotchBar,{tabs:tabs,active:navId,onSelect:goNav}),
+    h(LiquidBar,{tabs:tabs,active:navId,onSelect:goNav,onSearch:focusSearch}),
     billCust&&h(BillModal,{cust:billCust,cats,previewBillNo:previewBillNo,upiId:upiId,upiQrText:upiQrText,onClose:function(){setBillId(null);},
       updateCustomer:updateCustomer,
       onSavePhone:function(ph){
@@ -1783,27 +1648,32 @@ function App(props){
 }
 
 // ── BOTTOM TAB BAR (phones/tablets) ────────────────
-// Thin React wrapper; the bar and its animation live in notch-bar.js.
-var BAR_TABS={
-  orders:{icon:'receipt'},
-  history:{icon:'history'},
-  menu:{icon:'menu'},
-  settings:{icon:'settings'}
-};
-function NotchBar(props){
+// Thin React wrapper; the bar and its motion live in liquid-bar.js.
+var BAR_ICON={orders:'receipt',history:'history',menu:'menu',settings:'settings'};
+// The search orb jumps to the current page's own search field (inputs marked data-search).
+function focusSearch(){
+  var el=document.querySelector('.body [data-search]');
+  if(!el)return;
+  el.focus({preventScroll:true});
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function LiquidBar(props){
   var host=React.useRef(null),bar=React.useRef(null),live=React.useRef(props);
   live.current=props;
   var ids=props.tabs.map(function(tb){return tb[0];});
   var active=Math.max(0,ids.indexOf(props.active));
   useEffect(function(){
-    bar.current=createNotchBar(host.current,{
-      active:active,
-      tabs:props.tabs.map(function(tb){return Object.assign({label:t(tb[1])},BAR_TABS[tb[0]]);}),
-      onChange:function(i){live.current.onSelect(live.current.tabs[i][0]);}
+    bar.current=createLiquidBar(host.current,{
+      active:active,searchLabel:t('Search'),
+      tabs:props.tabs.map(function(tb){return {label:t(tb[1]),icon:BAR_ICON[tb[0]]};}),
+      onChange:function(i){live.current.onSelect(live.current.tabs[i][0]);},
+      onSearch:function(){live.current.onSearch();}
     });
     return function(){bar.current.destroy();bar.current=null;};
   },[ids.join()]);
   useEffect(function(){bar.current.select(active,{silent:true});},[active]);
+  // The orb only appears on pages that have a search field.
+  useEffect(function(){if(bar.current)bar.current.setSearch(!!document.querySelector('.body [data-search]'));});
   return h('nav',{ref:host,'aria-label':'Main'});
 }
 
@@ -1817,7 +1687,7 @@ function OrdersTab(props){
   return h('div',null,
     menuErr&&h('div',{style:{background:'#FEF2F2',color:'#991B1B',border:'1px solid #FECACA',borderRadius:8,padding:'10px 12px',marginBottom:8,fontSize:12}},menuErr),
     onNew&&h('button',{className:'btn btn-a',style:{marginBottom:8},onClick:onNew},btn('plus','New order')),
-    h('input',{placeholder:t('Search customer / room…'),value:q,onChange:function(e){setQ(e.target.value);},style:{marginBottom:8}}),
+    h('input',{'data-search':'',type:'search',placeholder:t('Search customer / room…'),value:q,onChange:function(e){setQ(e.target.value);},style:{marginBottom:8}}),
     list.length===0&&h('div',{className:'empty card'},t('No active customers. Tap New order to add.')),
     list.map(function(c){
       return h('div',{key:c.id,className:'ccard'+(c.id===selId?' sel':''),onClick:function(){setSelId(c.id===selId?null:c.id);}},
@@ -2101,7 +1971,7 @@ function NewTab(props){
     pastCustomers.length>0&&h('div',{className:'card'},
       h('div',{className:'ttl'},'Repeat Customer?'),
       h('div',{className:'muted',style:{fontSize:11,marginBottom:6}},'Search by name or phone — fills the form automatically.'),
-      h('input',{placeholder:'Type name or phone (min 2 chars)…',value:search,onChange:function(e){setSearch(e.target.value);}}),
+      h('input',{'data-search':'',type:'search',placeholder:'Type name or phone (min 2 chars)…',value:search,onChange:function(e){setSearch(e.target.value);}}),
       matches.length>0&&h('div',{style:{marginTop:6,maxHeight:160,overflowY:'auto',border:'1px solid var(--border)',borderRadius:6}},
         matches.map(function(c){
           return h('div',{key:c.id,style:{padding:'6px 10px',borderBottom:'1px solid var(--surface-2)',cursor:'pointer',fontSize:12},onClick:function(){pickCustomer(c);}},
@@ -2347,7 +2217,7 @@ function HistoryTab(props){
           years.map(function(y){return h('option',{key:y,value:y},y);}))
       ),
       h('div',{className:'search-row',style:{marginTop:6}},
-        h('input',{placeholder:t('Search customer / room…'),value:searchName,onChange:function(e){setSearchName(e.target.value);},style:{flex:2}}),
+        h('input',{'data-search':'',type:'search',placeholder:t('Search customer / room…'),value:searchName,onChange:function(e){setSearchName(e.target.value);},style:{flex:2}}),
         staffList.length>0&&h('select',{value:selStaff,onChange:function(e){setSelStaff(e.target.value);},style:{flex:1,minWidth:0}},
           h('option',{value:'all'},'All Staff'),
           staffList.map(function(u){return h('option',{key:u.id,value:u.email},initCap(u.display_name||u.email.split('@')[0]));})
@@ -2610,7 +2480,7 @@ function CustomersTab(props){
     h('div',{className:'card'},
       h('div',{className:'ttl'},'Customers'),
       h('div',{className:'muted',style:{fontSize:11,marginBottom:8}},'Grouped by customer name — one row per customer showing their total lifetime business. Unnamed / placeholder orders are grouped into a single walk-in row.'),
-      h('input',{placeholder:'Search by name or phone…',value:q,onChange:function(e){setQ(e.target.value);},style:{marginBottom:8}}),
+      h('input',{'data-search':'',type:'search',placeholder:'Search by name or phone…',value:q,onChange:function(e){setQ(e.target.value);},style:{marginBottom:8}}),
       h('div',{className:'row',style:{gap:6,marginBottom:8}},
         h('span',{className:'muted',style:{fontSize:11,flexShrink:0}},'Sort by'),
         h('select',{value:sortBy,onChange:function(e){setSortBy(e.target.value);},'aria-label':'Sort customers'},
