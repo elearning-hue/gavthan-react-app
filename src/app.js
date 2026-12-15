@@ -465,14 +465,17 @@ function isMarathi(){return I18N_LANG==='mr';}
 function setLang(l){try{localStorage.setItem('gv-lang',l);}catch(e){}I18N_LANG=l;location.reload();}
 // Brand wordmark: Marathi spelling in Marathi mode, else English.
 function brandMark(){return I18N_LANG==='mr'?'गावठाण':'Gavthan';}
+// Language: the optical <lang-switch> (English A ⇄ Marathi अ). Switching reloads the
+// page in the new language, after the thumb has landed.
 function TranslateToggle(){
-  var on=I18N_LANG==='mr';
-  return h('button',{className:'theme-toggle tr'+(on?' on':''),translate:'no',
-    title:on?'Show original (English)':'मराठीत पहा','aria-label':'Toggle language',
-    onClick:function(){setLang(on?'en':'mr');}},
-    h('svg',{width:16,height:16,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':'true'},
-      h('path',{key:1,d:'m5 8 6 6'}),h('path',{key:2,d:'m4 14 6-6 2-3'}),h('path',{key:3,d:'M2 5h12'}),
-      h('path',{key:4,d:'M7 2h1'}),h('path',{key:5,d:'m22 22-5-10-5 10'}),h('path',{key:6,d:'M14 18h6'})));
+  var ref=React.useRef(null);
+  useEffect(function(){
+    var el=ref.current,timer=0;
+    function on(e){var v=e.detail.value;clearTimeout(timer);timer=setTimeout(function(){setLang(v);},450);}
+    el.addEventListener('change',on);
+    return function(){clearTimeout(timer);el.removeEventListener('change',on);};
+  },[]);
+  return h('lang-switch',{ref:ref,value:I18N_LANG,size:'sm',translate:'no','aria-label':'मराठी / Marathi',title:I18N_LANG==='mr'?'Show original (English)':'मराठीत पहा'});
 }
 
 // ── HELPERS ────────────────────────────────────────

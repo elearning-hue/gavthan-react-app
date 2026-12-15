@@ -1,10 +1,12 @@
 // ============================================================================
-// optical.js — two smoked-optical-glass controls as Web Components. No dependencies.
+// optical.js — smoked-optical-glass controls as Web Components. No dependencies.
 //
 //   <theme-switch value="light|dark">   'change' event, detail.value = 'light' | 'dark'
+//   <lang-switch value="en|mr">         'change' event, detail.value = 'en' | 'mr'
+//   (both switches take size="sm" for the compact header size)
 //   <color-pipette value="amber">       'change' event, detail.value = pigment key
 //
-// Both animate with requestAnimationFrame only while something is moving.
+// They animate with requestAnimationFrame only while something is moving.
 // ============================================================================
 
 /** The four pigments the app offers. Amber is the default. */
@@ -25,8 +27,14 @@ function mix(a, b, u) {
 }
 function reducedMotion() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
 
-// ── Theme switch ────────────────────────────────────────────────────────────
-var SW = { w: 84, h: 44, thumb: 36, pad: 4 };
+// ── Optical switch (base) ──────────────────────────────────────────────────
+// A smoked-glass capsule with a crystal thumb. Tap, drag or flick it; both stretch
+// with spring velocity and squash at the ends. Subclasses supply the two states, the
+// two internal caustics and the emblem. size="sm" gives the compact header size.
+var SIZES = {
+  md: { w: 84, h: 44, thumb: 36, pad: 4, icon: 24 },
+  sm: { w: 60, h: 32, thumb: 26, pad: 3, icon: 18 }
+};
 var SW_K = 420, SW_C = 26; // spring: a little underdamped, so the thumb lands like mercury
 
 /** Two circles A minus B as an SVG path (a crescent), or the whole A when they don't touch. */
@@ -46,67 +54,52 @@ export function crescentPath(ax, ay, ra, bx, by, rb) {
     + 'A' + rb + ' ' + rb + ' 0 ' + (be > Math.PI / 2 ? 1 : 0) + ' 0 ' + f(p1[0]) + ' ' + f(p1[1]) + 'Z';
 }
 
-var SWITCH_CSS = ':host{display:inline-block;position:relative;width:' + SW.w + 'px;height:' + SW.h + 'px;cursor:pointer;'
-  + 'touch-action:pan-y;-webkit-tap-highlight-color:transparent;outline:none;border-radius:' + SW.h / 2 + 'px;vertical-align:middle;flex-shrink:0}'
+function sizeCss(name, d) {
+  var sel = name === 'md' ? ':host' : ':host([size="' + name + '"])';
+  return sel + '{width:' + d.w + 'px;height:' + d.h + 'px;border-radius:' + d.h / 2 + 'px}'
+    + sel + ' .cap{border-radius:' + d.h / 2 + 'px}'
+    + sel + ' .thumb svg{width:' + d.icon + 'px;height:' + d.icon + 'px;margin:' + -d.icon / 2 + 'px 0 0 ' + -d.icon / 2 + 'px}';
+}
+var SWITCH_CSS = ':host{display:inline-block;position:relative;cursor:pointer;'
+  + 'touch-action:pan-y;-webkit-tap-highlight-color:transparent;outline:none;vertical-align:middle;flex-shrink:0}'
+  + sizeCss('md', SIZES.md) + sizeCss('sm', SIZES.sm)
   + ':host(:focus-visible){box-shadow:0 0 0 3px var(--ring-color,rgba(120,140,255,.55))}'
   // Smoked optical glass body
-  + '.cap{position:absolute;inset:0;border-radius:' + SW.h / 2 + 'px;overflow:hidden;background:rgba(14,16,22,.78);'
+  + '.cap{position:absolute;inset:0;overflow:hidden;background:rgba(14,16,22,.78);'
   + 'box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.07),0 1px 2px rgba(0,0,0,.25),0 6px 16px rgba(0,0,0,.18);will-change:transform}'
-  // Internal caustics: light pooling inside the glass
+  // Internal caustics: light pooling inside the glass (one per state)
   + '.ca{position:absolute;inset:-30%;pointer-events:none;mix-blend-mode:screen}'
-  + '.solar{background:radial-gradient(circle at 34% 40%,rgba(255,214,128,.9),transparent 26%),radial-gradient(ellipse 60% 30% at 58% 64%,rgba(255,150,54,.6),transparent 70%),'
-  + 'radial-gradient(ellipse 40% 18% at 46% 30%,rgba(255,244,210,.7),transparent 70%),linear-gradient(115deg,#4a2508,#a8561a 55%,#e3a03c)}'
-  + '.lunar{background:radial-gradient(circle at 66% 38%,rgba(110,150,255,.75),transparent 28%),radial-gradient(ellipse 60% 30% at 40% 66%,rgba(40,72,210,.7),transparent 70%),'
-  + 'radial-gradient(circle at 30% 30%,rgba(200,220,255,.5) 0 1px,transparent 2px),radial-gradient(circle at 78% 72%,rgba(200,220,255,.45) 0 1px,transparent 2px),linear-gradient(135deg,#050a2a,#12267a 60%,#2a4bd0)}'
-  // Crystal thumb
+  // Crystal thumb (one tint per state)
   + '.thumb{position:absolute;left:0;top:0;overflow:hidden;will-change:transform,width,height;'
   + 'box-shadow:inset 0 1px 1px rgba(255,255,255,.95),inset 0 -2px 4px rgba(0,0,0,.22),0 2px 3px rgba(0,0,0,.3),0 6px 12px rgba(0,0,0,.25)}'
   + '.tl{position:absolute;inset:0}'
-  + '.warm{background:radial-gradient(circle at 36% 28%,#fff 0%,#fff6e2 32%,#ffd98f 78%,#f0b44a 100%)}'
-  + '.cool{background:radial-gradient(circle at 36% 28%,#e9efff 0%,#9fb4ff 30%,#3f5be0 78%,#22349c 100%)}'
-  + '.thumb svg{position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;overflow:visible}'
-  + '@keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}'
-  + '.star{animation:tw 2.6s ease-in-out infinite}.star:nth-child(2){animation-delay:.9s}.star:nth-child(3){animation-delay:1.7s}'
-  + '@media (prefers-reduced-motion:reduce){.star{animation:none}}';
+  + '.thumb svg{position:absolute;left:50%;top:50%;overflow:visible}';
 
-var STAR = 'M0 -2.4Q0.3 -0.3 2.4 0Q0.3 0.3 0 2.4Q-0.3 0.3 -2.4 0Q-0.3 -0.3 0 -2.4Z';
-
-class ThemeSwitch extends HTMLElement {
+class OpticalSwitch extends HTMLElement {
   static get observedAttributes() { return ['value']; }
   constructor() {
     super();
+    var spec = this.constructor.spec;
     var root = this.attachShadow({ mode: 'open' });
-    var rays = '';
-    for (var i = 0; i < 8; i++) {
-      var a = i * Math.PI / 4;
-      rays += '<line x1="' + (12 + 7.6 * Math.cos(a)).toFixed(2) + '" y1="' + (12 + 7.6 * Math.sin(a)).toFixed(2)
-        + '" x2="' + (12 + 10.4 * Math.cos(a)).toFixed(2) + '" y2="' + (12 + 10.4 * Math.sin(a)).toFixed(2) + '"/>';
-    }
-    root.innerHTML = '<style>' + SWITCH_CSS + '</style>'
-      + '<div class="cap"><div class="ca solar"></div><div class="ca lunar"></div></div>'
-      + '<div class="thumb"><div class="tl warm"></div><div class="tl cool"></div>'
-      + '<svg viewBox="0 0 24 24" aria-hidden="true">'
-      + '<g class="rays" stroke="#d9780a" stroke-width="1.7" stroke-linecap="round">' + rays + '</g>'
-      + '<path class="core"/>'
-      + '<g class="stars" fill="#fff">'
-      + '<path class="star" transform="translate(2.6 4.2) scale(.8)" d="' + STAR + '"/>'
-      + '<path class="star" transform="translate(21 17.5) scale(.62)" d="' + STAR + '"/>'
-      + '<path class="star" transform="translate(4.4 19) scale(.5)" d="' + STAR + '"/>'
-      + '</g></svg></div>';
+    root.innerHTML = '<style>' + SWITCH_CSS + spec.css + '</style>'
+      + '<div class="cap"><div class="ca a"></div><div class="ca b"></div></div>'
+      + '<div class="thumb"><div class="tl ta"></div><div class="tl tb"></div>' + spec.emblem + '</div>';
+    this._spec = spec;
     this._cap = root.querySelector('.cap');
-    this._solar = root.querySelector('.solar'); this._lunar = root.querySelector('.lunar');
+    this._caA = root.querySelector('.ca.a'); this._caB = root.querySelector('.ca.b');
     this._thumb = root.querySelector('.thumb');
-    this._warm = root.querySelector('.warm'); this._cool = root.querySelector('.cool');
-    this._rays = root.querySelector('.rays'); this._core = root.querySelector('.core'); this._stars = root.querySelector('.stars');
-    this._x = 0; this._v = 0; this._to = 0; this._raf = 0; this._last = 0; this._drag = null;
+    this._tA = root.querySelector('.ta'); this._tB = root.querySelector('.tb');
+    this._em = spec.bind(root);
+    this._x = 0; this._v = 0; this._to = 0; this._raf = 0; this._last = 0; this._drag = null; this._dragged = false;
     this._tick = this._tick.bind(this);
     this._onDown = this._onDown.bind(this); this._onMove = this._onMove.bind(this); this._onUp = this._onUp.bind(this);
     this._onKey = this._onKey.bind(this); this._onClick = this._onClick.bind(this);
   }
+  get _d() { return SIZES[this.getAttribute('size')] || SIZES.md; }
   connectedCallback() {
     this.setAttribute('role', 'switch');
     if (!this.hasAttribute('tabindex')) this.tabIndex = 0;
-    this._to = this.getAttribute('value') === 'dark' ? 1 : 0;
+    this._to = this.getAttribute('value') === this._spec.states[1] ? 1 : 0;
     this._x = this._to; this._v = 0;
     this.setAttribute('aria-checked', String(!!this._to));
     this.addEventListener('pointerdown', this._onDown);
@@ -121,17 +114,17 @@ class ThemeSwitch extends HTMLElement {
     this.removeEventListener('click', this._onClick);
   }
   attributeChangedCallback(name, old, val) {
-    var to = val === 'dark' ? 1 : 0;
+    var to = val === this._spec.states[1] ? 1 : 0;
     if (to !== this._to && !this._drag) { this._to = to; this.setAttribute('aria-checked', String(!!to)); this._kick(); }
   }
-  get value() { return this._to ? 'dark' : 'light'; }
-  set value(v) { this.setAttribute('value', v === 'dark' ? 'dark' : 'light'); }
+  get value() { return this._spec.states[this._to]; }
+  set value(v) { this.setAttribute('value', v === this._spec.states[1] ? v : this._spec.states[0]); }
 
   _set(to) {
     if (to === this._to) { this._kick(); return; }
     this._to = to;
     this.setAttribute('aria-checked', String(!!to));
-    this.setAttribute('value', to ? 'dark' : 'light');
+    this.setAttribute('value', this._spec.states[to]);
     this._kick();
     this.dispatchEvent(new CustomEvent('change', { bubbles: true, composed: true, detail: { value: this.value } }));
   }
@@ -173,7 +166,7 @@ class ThemeSwitch extends HTMLElement {
     var dx = e.clientX - d.x0;
     if (Math.abs(dx) > 4) d.moved = true;
     if (!d.moved) return;
-    var travel = SW.w - 2 * SW.pad - SW.thumb, now = performance.now();
+    var s = this._d, travel = s.w - 2 * s.pad - s.thumb, now = performance.now();
     var x = clamp(d.v0 + dx / travel, -0.08, 1.08); // a little give past the ends
     var dt = Math.max(1, now - d.t) / 1000;
     this._v = lerp(this._v, (x - d.lx) / dt, 0.5); // smoothed finger velocity drives the stretch
@@ -193,34 +186,96 @@ class ThemeSwitch extends HTMLElement {
 
   // Everything below is a function of position x and velocity v.
   _render() {
-    var x = this._x, v = this._v, e = clamp(x, 0, 1);
+    var s = this._d, x = this._x, v = this._v, e = clamp(x, 0, 1);
     var over = x < 0 ? -x : x > 1 ? x - 1 : 0;              // pressing past an end
     var st = clamp(Math.abs(v) / 9, 0, 1);                    // stretch from speed
     var squash = clamp(over * 5, 0, 0.3);
-    var travel = SW.w - 2 * SW.pad - SW.thumb;
-    var tw = SW.thumb * (1 + 0.5 * st) * (1 - squash), th = SW.thumb * (1 - 0.16 * st) * (1 + 0.5 * squash);
-    var cx = SW.pad + SW.thumb / 2 + e * travel;
-    var left = clamp(cx - tw / 2, SW.pad - 1, SW.w - SW.pad + 1 - tw);
+    var travel = s.w - 2 * s.pad - s.thumb;
+    var tw = s.thumb * (1 + 0.5 * st) * (1 - squash), th = s.thumb * (1 - 0.16 * st) * (1 + 0.5 * squash);
+    var cx = s.pad + s.thumb / 2 + e * travel;
+    var left = clamp(cx - tw / 2, s.pad - 1, s.w - s.pad + 1 - tw);
     this._thumb.style.width = tw + 'px'; this._thumb.style.height = th + 'px';
     this._thumb.style.borderRadius = th / 2 + 'px';
-    this._thumb.style.transform = 'translate(' + left + 'px,' + (SW.h - th) / 2 + 'px)';
+    this._thumb.style.transform = 'translate(' + left + 'px,' + (s.h - th) / 2 + 'px)';
     // The capsule stretches with the same speed, like liquid metal pulled along.
     this._cap.style.transform = 'scale(' + (1 + 0.07 * st + 0.03 * squash) + ',' + (1 - 0.06 * st) + ')';
-    this._solar.style.opacity = 1 - e; this._lunar.style.opacity = e;
-    var drift = (e - 0.5) * 16;
-    this._solar.style.transform = 'translateX(' + drift + 'px)'; this._lunar.style.transform = 'translateX(' + drift + 'px)';
-    this._warm.style.opacity = 1 - e; this._cool.style.opacity = e;
-    // Emblem: rays turn and retract, the disc is eclipsed into a crescent, stars come out.
-    var m = easeInOut(e);
-    this._rays.setAttribute('transform', 'rotate(' + (e * 150).toFixed(2) + ' 12 12) translate(12 12) scale(' + (1 - m).toFixed(3) + ') translate(-12 -12)');
-    this._rays.style.opacity = 1 - m;
-    this._core.setAttribute('d', crescentPath(12, 12, lerp(5.2, 7.2, m), 12 + lerp(14, 3.7, m), 12 + lerp(-9, -2.7, m), lerp(5, 6.4, m)));
-    this._core.setAttribute('fill', mix('#e8870a', '#f3f6ff', m));
-    var s = clamp((e - 0.45) / 0.55, 0, 1);
-    this._stars.style.opacity = s * s;
-    this._stars.setAttribute('transform', 'translate(12 12) scale(' + (0.6 + 0.4 * s).toFixed(3) + ') translate(-12 -12)');
+    this._caA.style.opacity = 1 - e; this._caB.style.opacity = e;
+    var drift = (e - 0.5) * s.w * 0.19;
+    this._caA.style.transform = 'translateX(' + drift + 'px)'; this._caB.style.transform = 'translateX(' + drift + 'px)';
+    this._tA.style.opacity = 1 - e; this._tB.style.opacity = e;
+    this._spec.paint(this._em, e, easeInOut(e));
   }
 }
+
+// ── Theme switch: sun with rays ⇄ eclipsed crescent moon with stars ─────────
+var STAR = 'M0 -2.4Q0.3 -0.3 2.4 0Q0.3 0.3 0 2.4Q-0.3 0.3 -2.4 0Q-0.3 -0.3 0 -2.4Z';
+function sunRays() {
+  var rays = '';
+  for (var i = 0; i < 8; i++) {
+    var a = i * Math.PI / 4;
+    rays += '<line x1="' + (12 + 7.6 * Math.cos(a)).toFixed(2) + '" y1="' + (12 + 7.6 * Math.sin(a)).toFixed(2)
+      + '" x2="' + (12 + 10.4 * Math.cos(a)).toFixed(2) + '" y2="' + (12 + 10.4 * Math.sin(a)).toFixed(2) + '"/>';
+  }
+  return rays;
+}
+class ThemeSwitch extends OpticalSwitch {}
+ThemeSwitch.spec = {
+  states: ['light', 'dark'],
+  css: '.ca.a{background:radial-gradient(circle at 34% 40%,rgba(255,214,128,.9),transparent 26%),radial-gradient(ellipse 60% 30% at 58% 64%,rgba(255,150,54,.6),transparent 70%),'
+    + 'radial-gradient(ellipse 40% 18% at 46% 30%,rgba(255,244,210,.7),transparent 70%),linear-gradient(115deg,#4a2508,#a8561a 55%,#e3a03c)}'
+    + '.ca.b{background:radial-gradient(circle at 66% 38%,rgba(110,150,255,.75),transparent 28%),radial-gradient(ellipse 60% 30% at 40% 66%,rgba(40,72,210,.7),transparent 70%),'
+    + 'radial-gradient(circle at 30% 30%,rgba(200,220,255,.5) 0 1px,transparent 2px),radial-gradient(circle at 78% 72%,rgba(200,220,255,.45) 0 1px,transparent 2px),linear-gradient(135deg,#050a2a,#12267a 60%,#2a4bd0)}'
+    + '.ta{background:radial-gradient(circle at 36% 28%,#fff 0%,#fff6e2 32%,#ffd98f 78%,#f0b44a 100%)}'
+    + '.tb{background:radial-gradient(circle at 36% 28%,#e9efff 0%,#9fb4ff 30%,#3f5be0 78%,#22349c 100%)}'
+    + '@keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}'
+    + '.star{animation:tw 2.6s ease-in-out infinite}.star:nth-child(2){animation-delay:.9s}.star:nth-child(3){animation-delay:1.7s}'
+    + '@media (prefers-reduced-motion:reduce){.star{animation:none}}',
+  emblem: '<svg viewBox="0 0 24 24" aria-hidden="true">'
+    + '<g class="rays" stroke="#d9780a" stroke-width="1.7" stroke-linecap="round">' + sunRays() + '</g>'
+    + '<path class="core"/>'
+    + '<g class="stars" fill="#fff">'
+    + '<path class="star" transform="translate(2.6 4.2) scale(.8)" d="' + STAR + '"/>'
+    + '<path class="star" transform="translate(21 17.5) scale(.62)" d="' + STAR + '"/>'
+    + '<path class="star" transform="translate(4.4 19) scale(.5)" d="' + STAR + '"/>'
+    + '</g></svg>',
+  bind: function (root) { return { rays: root.querySelector('.rays'), core: root.querySelector('.core'), stars: root.querySelector('.stars') }; },
+  // Rays turn and retract, the disc is eclipsed into a crescent, stars come out.
+  paint: function (em, e, m) {
+    em.rays.setAttribute('transform', 'rotate(' + (e * 150).toFixed(2) + ' 12 12) translate(12 12) scale(' + (1 - m).toFixed(3) + ') translate(-12 -12)');
+    em.rays.style.opacity = 1 - m;
+    em.core.setAttribute('d', crescentPath(12, 12, lerp(5.2, 7.2, m), 12 + lerp(14, 3.7, m), 12 + lerp(-9, -2.7, m), lerp(5, 6.4, m)));
+    em.core.setAttribute('fill', mix('#e8870a', '#f3f6ff', m));
+    var s = clamp((e - 0.45) / 0.55, 0, 1);
+    em.stars.style.opacity = s * s;
+    em.stars.setAttribute('transform', 'translate(12 12) scale(' + (0.6 + 0.4 * s).toFixed(3) + ') translate(-12 -12)');
+  }
+};
+
+// ── Language switch: English "A" ⇄ Marathi "अ", turned like a coin ──────────
+// Glacier light for English, saffron for Marathi.
+class LangSwitch extends OpticalSwitch {}
+LangSwitch.spec = {
+  states: ['en', 'mr'],
+  css: '.ca.a{background:radial-gradient(circle at 34% 38%,rgba(190,236,255,.85),transparent 28%),radial-gradient(ellipse 60% 30% at 60% 66%,rgba(80,170,220,.55),transparent 70%),linear-gradient(115deg,#082334,#165a7a 55%,#3a9cc4)}'
+    + '.ca.b{background:radial-gradient(circle at 64% 38%,rgba(255,206,120,.9),transparent 28%),radial-gradient(ellipse 60% 30% at 40% 66%,rgba(255,120,30,.6),transparent 70%),linear-gradient(135deg,#3a1402,#a8480c 58%,#ef8a1e)}'
+    + '.ta{background:radial-gradient(circle at 36% 28%,#fff 0%,#eefaff 34%,#b6e2f4 80%,#7cc2e0 100%)}'
+    + '.tb{background:radial-gradient(circle at 36% 28%,#fff 0%,#fff1dc 32%,#ffc274 78%,#f08a1e 100%)}'
+    + '.g{font:600 15px/1 var(--font-ui,system-ui,sans-serif);text-anchor:middle;dominant-baseline:central}'
+    + '.g.mr{font-family:"Kohinoor Devanagari","Noto Sans Devanagari","Mangal",var(--font-ui,system-ui),sans-serif;font-size:16px}',
+  emblem: '<svg viewBox="0 0 24 24" aria-hidden="true">'
+    + '<g class="en"><text class="g" x="12" y="12.5" fill="#0d4a66">A</text></g>'
+    + '<g class="mr"><text class="g mr" x="12" y="13" fill="#7a2c00">अ</text></g>'
+    + '</svg>',
+  bind: function (root) { return { en: root.querySelector('g.en'), mr: root.querySelector('g.mr') }; },
+  // The glyph turns edge-on, swaps script at the half-way point and turns back.
+  paint: function (em, e, m) {
+    var k = Math.cos(Math.PI * m), sx = Math.max(0.02, Math.abs(k));
+    var showMr = k < 0;
+    em.en.style.opacity = showMr ? 0 : 1; em.mr.style.opacity = showMr ? 1 : 0;
+    var t = 'translate(12 12) scale(' + sx.toFixed(3) + ' 1) translate(-12 -12)';
+    em.en.setAttribute('transform', t); em.mr.setAttribute('transform', t);
+  }
+};
 
 // ── Color pipette ──────────────────────────────────────────────────────────
 var PP = { h: 128, dropY: 28, dropR: 13, barTop: 68, barH: 52, barR: 16, info: 18 };
@@ -459,5 +514,6 @@ class ColorPipette extends HTMLElement {
 
 if (typeof customElements !== 'undefined') {
   if (!customElements.get('theme-switch')) customElements.define('theme-switch', ThemeSwitch);
+  if (!customElements.get('lang-switch')) customElements.define('lang-switch', LangSwitch);
   if (!customElements.get('color-pipette')) customElements.define('color-pipette', ColorPipette);
 }
