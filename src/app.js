@@ -196,7 +196,6 @@ var Drive=(function(){
 })();
 
 var INIT_CATS = ['Breakfast','Veg','Non-Veg','Bhakri','Chapati','Cold Drinks','Water Bottle','Glasses'];
-var PALETTE   = [['#FAEEDA','#412402'],['#EAF3DE','#27500A'],['#FAECE7','#4A1B0C'],['#E6F1FB','#042C53'],['#EEEDFE','#26215C'],['#E1F5EE','#04342C'],['#FBEAF0','#4B1528'],['#FAE8E0','#3B1005']];
 var INIT_MENU = [
   {id:'b1',cat:'Breakfast',name:'Poha',price:40},{id:'b2',cat:'Breakfast',name:'Upma',price:40},
   {id:'b3',cat:'Breakfast',name:'Idli Sambar',price:50},{id:'b4',cat:'Breakfast',name:'Misal Pav',price:60},
@@ -237,8 +236,8 @@ var useRef    = React.useRef;
 
 // ── THEME (light / dark) & OKLCH PERCEPTUAL COLOUR ENGINE ──────────────────
 // Persisted in localStorage; first run follows the OS preference. Applied to
-// <html data-theme> and calibrated dynamically in OKLCH so accents, tinted
-// neutrals, ambient meshes, and text contrast stay crisp in both Light & Dark.
+// <html data-theme>; the accent and its text ink are calibrated in OKLCH so they
+// stay legible in both Light & Dark.
 function getTheme(){
   try{var t=localStorage.getItem('gh-theme');if(t==='dark'||t==='light')return t;}catch(e){}
   return (window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
@@ -308,7 +307,7 @@ function pigmentOf(k){for(var i=0;i<PIGMENTS.length;i++)if(PIGMENTS[i].k===k)ret
 function getAccent(){var k;try{k=localStorage.getItem('gv-accent');}catch(e){}return pigmentOf(k)?k:'amber';}
 function accentHex(k){return (pigmentOf(k)||pigmentOf('amber')).hex;}
 
-// Apply OKLCH-calibrated accent tokens + subtle hue-tinted neutrals + contrast-safe ink.
+// Apply OKLCH-calibrated accent tokens and a contrast-safe ink.
 function setAccentVars(hex,opts){
   opts=opts||{};
   var dark=isDarkTheme(),s=document.documentElement.style;
@@ -333,36 +332,13 @@ function setAccentVars(hex,opts){
   s.setProperty('--primary-tint','rgba('+rgb+','+(dark?'.16':'.10')+')');
   s.setProperty('--primary-tint-2','rgba('+rgb+','+(dark?'.28':'.19')+')');
   s.setProperty('--ring','0 0 0 3px rgba('+rgb+','+(dark?'.32':'.22')+')');
-  // Subtle perceptual tinted neutrals (2026 editorial depth — no sterile grey slabs).
-  var tc=C<0.028?0.004:Math.min(0.013,C*0.075);
-  var bgHex=dark?oklchHex(0.135,tc*0.9,H):oklchHex(0.983,tc*0.85,H);
-  var surfHex=dark?oklchHex(0.178,tc*1.0,H):'#ffffff';
-  var surf2Hex=dark?oklchHex(0.220,tc*1.15,H):oklchHex(0.959,tc*1.05,H);
-  var surf3Hex=dark?oklchHex(0.266,tc*1.25,H):oklchHex(0.928,tc*1.2,H);
-  var brdHex=dark?'rgba(255,255,255,.09)':oklchHex(0.910,tc*1.1,H);
-  var brdStrongHex=dark?'rgba(255,255,255,.16)':oklchHex(0.842,tc*1.25,H);
-  s.setProperty('--bg',bgHex);
-  s.setProperty('--surface',surfHex);
-  s.setProperty('--surface-2',surf2Hex);
-  s.setProperty('--surface-3',surf3Hex);
-  s.setProperty('--border',brdHex);
-  s.setProperty('--border-strong',brdStrongHex);
-  s.setProperty('--glass',dark?'rgba('+rgbStr(surfHex)+',.76)':'rgba(255,255,255,.78)');
+  // Neutrals are fixed in styles.css. The accent only marks actions and selection,
+  // so switching pigment never repaints the room.
   var meta=document.querySelector('meta[name="theme-color"]');
-  if(meta)meta.setAttribute('content',bgHex);
-  return {primary:primary,H:H,C:C,dark:dark,rgb:rgb};
+  if(meta)meta.setAttribute('content',getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||(dark?'#101412':'#e8ebe9'));
 }
 
-function applyAccent(k){
-  var base=accentHex(k),s=document.documentElement.style;
-  var res=setAccentVars(base);
-  var analog=oklchHex(res.dark?0.64:0.58,Math.min(0.18,res.C*0.9),(res.H+28)%360);
-  s.removeProperty('--accent-grad');
-  s.setProperty('--page-grad',
-    'radial-gradient(960px 640px at 96% -8%, rgba('+res.rgb+','+(res.dark?'.13':'.075')+'), transparent 58%),'
-    +'radial-gradient(820px 560px at -8% 104%, rgba('+rgbStr(analog)+','+(res.dark?'.09':'.05')+'), transparent 58%),'
-    +'var(--bg)');
-}
+function applyAccent(k){setAccentVars(accentHex(k));}
 
 function applyActivePalette(){applyAccent(getAccent());}
 function applyTheme(t){
@@ -391,28 +367,26 @@ function AppearanceModal(props){
     return function(){s.removeEventListener('change',onTheme);p.removeEventListener('change',onColour);};
   },[]);
   return h('div',{className:'ovl',onClick:props.onClose},
-    h('div',{className:'modal appear-modal',style:{maxWidth:480},onClick:function(e){e.stopPropagation();}},
+    h('div',{className:'modal appear-modal',onClick:function(e){e.stopPropagation();}},
       h('div',{className:'mhdr'},
-        h('div',{style:{display:'flex',alignItems:'center',gap:8}},
-          h('span',{className:'appear-hdr-ic'},ic('palette',15)),
-          h('span',{style:{fontWeight:600,fontSize:14,fontFamily:'var(--font-display)'}},t('Appearance'))),
-        h('button',{className:'btn xs',onClick:props.onClose,'aria-label':'Close'},ic('x'))),
+        h('span',{className:'mhdr-t'},t('Appearance')),
+        h('button',{className:'ib',onClick:props.onClose,'aria-label':t('Close')},ic('x'))),
       h('div',{className:'mbody'},
         h('div',{className:'appear-prev'},
           h('div',{className:'appear-prev-card'},
             h('div',{className:'appear-prev-top'},
-              h('span',{className:'appear-prev-l'},t("Today's Sales")),
-              h('span',{className:'appear-prev-chip'},t(pigmentOf(accent).n))),
+              h('span',null,t("Today's Sales")),
+              h('span',null,t(pigmentOf(accent).n))),
             h('div',{className:'appear-prev-v'},'₹18,450'),
-            h('div',{style:{display:'flex',alignItems:'center',gap:8,marginTop:11}},
+            h('div',{className:'row',style:{marginTop:12}},
               h('button',{type:'button',className:'btn btn-a xs'},btn('plus','New order')),
               h('button',{type:'button',className:'btn xs'},btn('printer','KOT'))))),
         h('div',{className:'appear-row'},
           h('div',null,
-            h('div',{className:'addbx-lbl',style:{marginBottom:2}},t('Theme')),
+            h('div',{className:'lbl',style:{margin:0}},t('Theme')),
             h('div',{className:'appear-row-v'},t(theme==='dark'?'Dark':'Light'))),
           h('theme-switch',{ref:sw,value:theme,'aria-label':t('Theme')})),
-        h('div',{className:'addbx-lbl',style:{marginTop:18}},t('Colour')),
+        h('div',{className:'lbl',style:{margin:0}},t('Colour')),
         h('color-pipette',{ref:pp,value:accent})
       )
     )
@@ -436,7 +410,7 @@ var MR={
   // Login
   'Mobile number':'मोबाइल नंबर','Password':'पासवर्ड','Your password':'तुमचा पासवर्ड','Sign in':'साइन इन','Signing in…':'साइन इन करत आहे…',
   'Use email instead':'त्याऐवजी ईमेल वापरा','Use mobile number instead':'त्याऐवजी मोबाइल नंबर वापरा','Forgot password?':'पासवर्ड विसरलात?',
-  'Restaurant billing · staff sign in':'रेस्टॉरंट बिलिंग · कर्मचारी साइन इन','No account? Ask your admin to add you.':'खाते नाही? तुमच्या अ‍ॅडमिनला तुम्हाला जोडायला सांगा.','Email':'ईमेल',
+  'No account? Ask your admin to add you.':'खाते नाही? तुमच्या अ‍ॅडमिनला तुम्हाला जोडायला सांगा.','Email':'ईमेल',
   'Account temporarily locked':'खाते तात्पुरते लॉक केले','Too many attempts':'खूप प्रयत्न झाले','Use a different account':'वेगळे खाते वापरा','Back to sign in':'साइन इन कडे परत',
   // Orders / order panel
   'New order':'नवीन ऑर्डर','Add items':'आयटम जोडा','Current order':'सध्याची ऑर्डर','Search menu…':'मेनू शोधा…',
@@ -449,7 +423,7 @@ var MR={
   'Prev':'मागील','Next':'पुढील','Today\'s Orders — Mine':'आजच्या ऑर्डर — माझ्या','My Revenue Today':'आजचे माझे उत्पन्न','My Bills Today':'आजची माझी बिले','Date':'तारीख',
   // Manager
   'This Month':'हा महिना','Avg Bill (today)':'सरासरी बिल (आज)','Best Day':'सर्वोत्तम दिवस','All-time':'एकूण काळ','Today\'s Sales':'आजची विक्री','Bills Today':'आजची बिले',
-  'Revenue · last 7 days':'उत्पन्न · मागील ७ दिवस','Top items':'अव्वल आयटम','Top staff':'अव्वल कर्मचारी','Top categories':'अव्वल श्रेणी','No sales in this period.':'या कालावधीत विक्री नाही.',
+  'Top items':'अव्वल आयटम','Top staff':'अव्वल कर्मचारी','Top categories':'अव्वल श्रेणी','No sales in this period.':'या कालावधीत विक्री नाही.',
   // Config / users
   'Add staff':'कर्मचारी जोडा','Online':'ऑनलाइन','Disabled':'बंद','you':'तुम्ही','Mobile':'मोबाइल','Last seen':'शेवटचे दिसले','Not set':'दिलेला नाही','Never':'कधीच नाही',
   'Change mobile number':'मोबाइल नंबर बदला','Add mobile number':'मोबाइल नंबर जोडा','Set new password':'नवीन पासवर्ड द्या','Email a reset link':'रीसेट लिंक ईमेल करा',
@@ -457,10 +431,28 @@ var MR={
   'Users':'वापरकर्ते','Set password':'पासवर्ड सेट करा','Reset Pwd':'पासवर्ड रीसेट','Change mobile':'मोबाइल बदला','Add mobile':'मोबाइल जोडा',
   'Download Backup':'बॅकअप डाउनलोड','Restore from File':'फाइलमधून रिस्टोअर','Backup Now':'आता बॅकअप','List Backups':'बॅकअप यादी','Delete All':'सर्व हटवा',
   // Common
+  'Adjustment: 50 adds ₹50 to the bill, -50 takes ₹50 off.':'समायोजन: 50 लिहिल्यास बिलात ₹50 वाढतात, -50 लिहिल्यास ₹50 कमी होतात.','Required':'आवश्यक','Why is the bill changed?':'बिलात बदल का केला?',
+  'Been here before?':'आधी आले होते का?','Search by name or phone to fill the form.':'फॉर्म भरण्यासाठी नाव किंवा फोनने शोधा.','Name or phone':'नाव किंवा फोन',"Today's customers":'आजचे ग्राहक',
+  'Sun':'रवि','Mon':'सोम','Tue':'मंगळ','Wed':'बुध','Thu':'गुरु','Fri':'शुक्र','Sat':'शनि','page':'पान','to':'ते',
+  'Room or table':'खोली किंवा टेबल','Phone (optional)':'फोन (ऐच्छिक)','Bill date':'बिलाची तारीख','Start order':'ऑर्डर सुरू करा',
+  'My bills today':'माझी आजची बिले','Bills you settle today are listed here.':'आज पूर्ण केलेली बिले इथे दिसतात.','All staff':'सर्व कर्मचारी',
+  'Every bill you settle is kept here.':'पूर्ण केलेले प्रत्येक बिल इथे राहते.','No bill matches these filters.':'या फिल्टरशी जुळणारे बिल नाही.',
+  'New category':'नवीन श्रेणी','New item':'नवीन आयटम','Price':'किंमत','Drag to reorder':'क्रम बदलण्यासाठी ओढा','Items you add here appear on the order screen.':'इथे जोडलेले आयटम ऑर्डर स्क्रीनवर दिसतात.',
+  'Mark out':'संपले','Back in':'उपलब्ध करा','Bills':'बिले','Revenue':'उत्पन्न','No matches.':'जुळणारे काही नाही.',
+  'One row per name, with everything they have spent. Orders without a name are counted together as walk-ins.':'प्रत्येक नावासाठी एक ओळ आणि त्यांचा एकूण खर्च. नाव नसलेल्या ऑर्डर एकत्र मोजल्या जातात.',
+  'Search by name or phone…':'नाव किंवा फोनने शोधा…','Latest visit first':'नवीन भेट आधी','Highest spend first':'जास्त खर्च आधी','Lowest spend first':'कमी खर्च आधी','Everyone you bill is listed here by name.':'तुम्ही बिल केलेले सर्वजण नावाने इथे दिसतात.',
+  'Sign out when idle':'वापर नसताना साइन आउट','Pick from phone contacts':'फोन संपर्कांमधून निवडा','Settle your first bill and the day\'s sales show up here.':'पहिले बिल पूर्ण करा, मग दिवसाची विक्री इथे दिसेल.',
+  'Close':'बंद करा','bill':'बिल','bills':'बिले','item':'आयटम','items':'आयटम','No items yet':'अजून आयटम नाहीत','Pick a table to see its order.':'ऑर्डर पाहण्यासाठी टेबल निवडा.',
+  'No open tables. Tap New order when guests sit down.':'एकही टेबल सुरू नाही. पाहुणे बसले की नवीन ऑर्डर दाबा.','Tap an item above to start this order.':'ऑर्डर सुरू करण्यासाठी वरील आयटम दाबा.','Tap an item to start this order.':'ऑर्डर सुरू करण्यासाठी आयटम दाबा.',
+  'Last 7 days':'मागील ७ दिवस','7 days':'७ दिवस','30 days':'३० दिवस','Last 30 days':'मागील ३० दिवस','All time':'संपूर्ण काळ','Best day':'सर्वोत्तम दिवस','Best day so far':'आतापर्यंतचा सर्वोत्तम दिवस','of best day':'सर्वोत्तम दिवसाच्या तुलनेत','average':'सरासरी',
+  'Sales by staff':'कर्मचाऱ्यांनुसार विक्री','Sales by category':'श्रेणीनुसार विक्री','Busiest hours':'गर्दीचे तास','sold':'विकले',
+  'Out of stock':'संपले','Back in stock':'पुन्हा उपलब्ध','Categories':'श्रेणी','Add':'जोडा','Remove one':'एक कमी करा','Add one':'एक वाढवा',
+  'Staff sign in for billing':'बिलिंगसाठी कर्मचारी साइन इन','Reload':'रीलोड करा',
   'Loading…':'लोड होत आहे…','Search':'शोधा','Name':'नाव','Room':'रूम','Phone':'फोन','Today':'आज','Yesterday':'काल'
 };
 // Translate an interface string; unknown strings fall through unchanged.
 function t(s){if(I18N_LANG!=='mr'||s==null)return s;var v=MR[s];return v!==undefined?v:s;}
+var tr=t; // for scopes where `t` is a local variable (BillModal's total)
 function isMarathi(){return I18N_LANG==='mr';}
 function setLang(l){try{localStorage.setItem('gv-lang',l);}catch(e){}I18N_LANG=l;location.reload();}
 // Brand wordmark: Marathi spelling in Marathi mode, else English.
@@ -496,7 +488,21 @@ function adjustAmt(cust){
 function finalTotal(cust){
   return rawTotal(cust)-discountAmt(cust)+adjustAmt(cust);
 }
-function clr(cat,cats){var i=cats.indexOf(cat);var p=PALETTE[(i<0?0:i)%PALETTE.length];return{bg:p[0],tx:p[1]};}
+// Time alone for today's orders; the date is added only when it is not today.
+function shortWhen(d){return new Date(d).toDateString()===new Date().toDateString()?timeOf(d):fmtDT(d);}
+function plural(n,one,many){return n+' '+t(n===1?one:many);}
+function itemCount(c){return (c.items||[]).reduce(function(s,i){return s+(Number(i.qty)||0);},0);}
+function useWide(min){
+  var q='(min-width:'+min+'px)';
+  var _w=useState(function(){return window.matchMedia(q).matches;});
+  useEffect(function(){
+    var m=window.matchMedia(q);
+    function on(){_w[1](m.matches);}
+    m.addEventListener('change',on);
+    return function(){m.removeEventListener('change',on);};
+  },[]);
+  return _w[0];
+}
 function todayStr(){return new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'});}
 function timeStr(){return new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});}
 function fmtDT(d){return new Date(d).toLocaleString('en-IN',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});}
@@ -523,7 +529,7 @@ function printInNewWindow(title,css,bodyHtml){
       a.href=url;a.download=title+'.html';
       document.body.appendChild(a);a.click();document.body.removeChild(a);
       setTimeout(function(){URL.revokeObjectURL(url);},1000);
-      alert('Popup blocked. Receipt downloaded as HTML — open it and print from your browser.');
+      alert('Popup blocked. The receipt was downloaded instead: open it and print from your browser.');
     }catch(e){alert('Print failed: popup blocked and download fallback errored ('+e.message+').');}
     return;
   }
@@ -583,13 +589,14 @@ function catIconName(cat){
   return 'utensils';
 }
 function catIcon(cat,size){return ic(catIconName(cat),size);}
-function Chip(props){return h('span',{title:props.cat,style:{display:'inline-flex',color:clr(props.cat,props.cats).tx,flexShrink:0}},catIcon(props.cat,16));}
+function Chip(props){return h('span',{title:props.cat,style:{display:'inline-flex',color:'var(--text-2)',flexShrink:0}},catIcon(props.cat,16));}
 
 // ── Line icons ────────────────────────────────────
 // One inline-SVG set (lucide geometry) at one stroke, taking the text colour —
 // replaces the emoji that used to decorate every button and label. `ic(name)`
 // returns an 18px glyph; pass a size for the few that differ.
 var ICON_PATHS={
+  grip:['M9 6h.01','M9 12h.01','M9 18h.01','M15 6h.01','M15 12h.01','M15 18h.01'],
   check:['M20 6 9 17l-5-5'],
   x:['M18 6 6 18','M6 6l12 12'],
   trash:['M3 6h18','M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6','M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2','M10 11v6','M14 11v6'],
@@ -654,6 +661,8 @@ function ic(name,size){
   return h('svg',{width:size||18,height:size||18,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','strokeWidth':1.6,'strokeLinecap':'round','strokeLinejoin':'round','aria-hidden':'true',style:{flexShrink:0,verticalAlign:'-0.18em'}},kids);
 }
 // A button label: icon + text, with the text kept together so wrapping is clean.
+// Icon-only button. The label is spoken and shown as a tooltip.
+function ib(name,label,fn,cls){return h('button',{type:'button',className:'ib'+(cls?' '+cls:''),'aria-label':t(label),title:t(label),onClick:fn},ic(name));}
 function btn(name,text){return [h('span',{key:'i',style:{display:'inline-flex'}},ic(name)),h('span',{key:'t',style:{marginLeft:6}},t(text))];}
 function btnR(text,name){return [h('span',{key:'t',style:{marginRight:6}},t(text)),h('span',{key:'i',style:{display:'inline-flex'}},ic(name))];}
 
@@ -731,7 +740,7 @@ function SetupScreen(){
         '3. Project Settings → API → copy Project URL and anon/public key',h('br',null),
         '4. Paste into window.GH_CONFIG in this file',h('br',null),h('br',null),
         h('strong',null,'Step 2 — Create tables (run in Supabase → SQL Editor):'),h('br',null),
-        h('code',{style:{display:'block',background:'var(--surface)',padding:'8px',borderRadius:4,margin:'6px 0',fontSize:10,lineHeight:1.5,whiteSpace:'pre',overflowX:'auto'}},sql)
+        h('code',{style:{display:'block',background:'var(--surface)',padding:'8px',borderRadius:4,margin:'6px 0',fontSize:12,lineHeight:1.5,whiteSpace:'pre',overflowX:'auto'}},sql)
       )
     )
   );
@@ -900,26 +909,26 @@ function LoginScreen(){
   function loginReceipt(){
     var lines=[['पाणी बाटली १ Ltr','×6','₹120'],['चिकन 1 KG','×1','₹400'],['नाचणी पापड','×1','₹60'],['डिस्पोजेबल ग्लास','×5','₹25']];
     return h('aside',{className:'login-aside','aria-hidden':'true',translate:'no'},
-      h('div',{className:'login-receipt'},
-        h('div',{className:'rc-name'},'GAVTHAN'),
-        h('div',{className:'rc-meta'},'Table 4 · 21 Nov · INV-00412'),
+      h('div',{className:'login-receipt receipt slip'},h('div',{className:'cur-order'},
+        h('div',{className:'rc-name'},'Gavthan'),
+        h('div',{className:'rc-meta'},'Table 4, 21 Nov, INV-00412'),
         h('hr',{className:'rc-rule'}),
         lines.map(function(r,i){return h('div',{className:'rc-row',key:i},h('span',null,r[0],' ',h('span',{className:'rc-q'},r[1])),h('span',null,r[2]));}),
         h('hr',{className:'rc-rule'}),
         h('div',{className:'rc-tot'},h('span',null,'Total'),h('span',null,'₹605')),
         h('div',{className:'rc-foot'},'Thank you for visiting Gavthan')
-      )
+      ))
     );
   }
 
   return h('div',{className:'login-wrap'},
     h('button',{type:'button',className:'login-appear-btn',title:'Appearance — colour & theme','aria-label':t('Appearance'),onClick:function(){setAppearOpen(true);}},
-      ic('palette',15),h('span',null,t('Colours'))),
+      ic('palette'),h('span',null,t('Colours'))),
     h('div',{className:'login-stage'},
     loginReceipt(),
     h('div',{className:'login-box'},
       h('div',{className:'login-logo'},h('em',null,'Gavthan')),
-      h('div',{className:'login-sub'}, locked?t('Account temporarily locked'):t('Restaurant billing · staff sign in')),
+      h('div',{className:'login-sub'}, locked?t('Account temporarily locked'):t('Staff sign in for billing')),
       locked
         ? h('div',{className:'lock-card',role:'alert'},
             h('div',{className:'lock-ic'},lockSvg()),
@@ -948,11 +957,11 @@ function LoginScreen(){
                   h('button',{type:'button',className:'pw-toggle','aria-label':showPw?'Hide password':'Show password',onClick:function(){setShowPw(!showPw);}},showPw?eyeOffSvg():eyeSvg())
                 )
               ),
-              h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center',marginBottom:10},onClick:doAuth,disabled:busy},
+              h('button',{className:'btn btn-a',onClick:doAuth,disabled:busy},
                 busy&&h('span',{className:'spin'}),t('Sign in')),
-              h('div',{style:{textAlign:'center',fontSize:11.5,marginBottom:8,display:'flex',justifyContent:'center',gap:16,flexWrap:'wrap'}},
-                h('span',{className:'login-link',onClick:function(){setUseEmail(!useEmail);setErr('');}},useEmail?t('Use mobile number instead'):t('Use email instead')),
-                h('span',{className:'login-link',onClick:doForgot},t('Forgot password?'))
+              h('div',{className:'login-links'},
+                h('button',{type:'button',className:'login-link',onClick:function(){setUseEmail(!useEmail);setErr('');}},useEmail?t('Use mobile number instead'):t('Use email instead')),
+                h('button',{type:'button',className:'login-link',onClick:doForgot},t('Forgot password?'))
               ),
               h('div',{className:'login-foot'},t('No account? Ask your admin to add you.'))
             )
@@ -1595,9 +1604,9 @@ function App(props){
   function goNav(id){setTab(id==='settings'?lastSection.current:id);}
 
   return h('div',{className:'wrap'},
-    !online&&h('div',{style:{background:'#991B1B',color:'#fff',padding:'6px 12px',fontSize:12,fontWeight:600,textAlign:'center'}},
-      ic('alert'),' You are offline — changes will not be saved until the connection returns.'),
-    idleWarn&&online&&h('div',{style:{background:'var(--primary)',color:'var(--on-primary,#fff)',padding:'6px 12px',fontSize:12,fontWeight:600,textAlign:'center'}},
+    !online&&h('div',{className:'note off',role:'alert'},
+      ic('alert'),' You are offline. Changes will not be saved until the connection returns.'),
+    idleWarn&&online&&h('div',{className:'note idle',role:'alert'},
       ic('clock'),' You will be logged out in 1 minute due to inactivity. Move the mouse or tap to stay signed in.'),
     h('div',{className:'shell'},
     h('div',{className:'hdr'},
@@ -1615,14 +1624,13 @@ function App(props){
         h('div',{className:'side-tools'},
           h('span',{className:'side-tool'},h(TranslateToggle,null),h('span',{className:'side-lbl'},t('Language'))),
           h('span',{className:'side-tool'},
-            h('button',{className:'theme-toggle',title:'Appearance — colour & theme','aria-label':'Appearance',onClick:function(){setAppearOpen(true);}},ic('palette',16)),
+            h('button',{className:'theme-toggle',title:'Appearance — colour & theme','aria-label':'Appearance',onClick:function(){setAppearOpen(true);}},ic('palette')),
             h('span',{className:'side-lbl'},t('Colours')))),
-        h('button',{className:'btn xs btn-r side-signout',onClick:logout},btn('power','Sign Out'))
+        h('button',{className:'side-signout','aria-label':t('Sign Out'),title:t('Sign Out'),onClick:logout},ic('power'),h('span',{className:'so-tx'},t('Sign Out')))
       )
     ),
     h('div',{className:'body'},
-      appErr&&h('div',{style:{background:'#FEF2F2',color:'#991B1B',border:'1px solid #FECACA',borderRadius:8,padding:'10px 12px',marginBottom:8,fontSize:12,lineHeight:1.7},onClick:function(){setAppErr('');}},
-        h('strong',null,'Error — '),appErr,h('span',{style:{float:'right',cursor:'pointer',fontWeight:700}},ic('x'))),
+      appErr&&h('div',{className:'msg-err row bw',role:'alert'},h('span',null,appErr),ib('x','Close',function(){setAppErr('');})),
       tab==='orders'  &&h(OrdersTab,  {active,menu,cats,selId,setSelId,upsertItem,settle,delCust,setBillId,menuErr,setDiscount,setAdjustment,updateCustomer,onNew:function(){setTab('new');}}),
       tab==='new'     &&h(NewTab,     {addCust,todayCnt:todayCount(custs),allCusts:custs,admin}),
       tab==='history' &&h(HistoryTab, {settled,todayRev,todaySett,cats,setBillId,delCust,admin,userEmail:user.email,users}),
@@ -1683,23 +1691,32 @@ function OrdersTab(props){
   var upsertItem=props.upsertItem,settle=props.settle,delCust=props.delCust,setBillId=props.setBillId,menuErr=props.menuErr||'';
   var _q=useState('');var q=_q[0];var setQ=_q[1];
   var onNew=props.onNew;
+  var wide=useWide(1024);
   var list=active.filter(function(c){return (c.name||'').toLowerCase().indexOf(q.toLowerCase())!==-1||(c.room||'').toLowerCase().indexOf(q.toLowerCase())!==-1;});
+  var open=selId?active.find(function(c){return c.id===selId;}):null;
+  // key=c.id → switching orders remounts the panel, resetting its local
+  // discount/adjustment/reason inputs instead of carrying over stale values.
+  function panel(c){return h(OrderPanel,{key:c.id,wide:wide,cust:c,menu,cats,upsertItem,settle,delCust,setBillId,setDiscount:props.setDiscount,setAdjustment:props.setAdjustment,updateCustomer:props.updateCustomer});}
   return h('div',null,
-    menuErr&&h('div',{style:{background:'#FEF2F2',color:'#991B1B',border:'1px solid #FECACA',borderRadius:8,padding:'10px 12px',marginBottom:8,fontSize:12}},menuErr),
-    onNew&&h('button',{className:'btn btn-a',style:{marginBottom:8},onClick:onNew},btn('plus','New order')),
-    h('input',{'data-search':'',type:'search',placeholder:t('Search customer / room…'),value:q,onChange:function(e){setQ(e.target.value);},style:{marginBottom:8}}),
-    list.length===0&&h('div',{className:'empty card'},t('No active customers. Tap New order to add.')),
-    list.map(function(c){
-      return h('div',{key:c.id,className:'ccard'+(c.id===selId?' sel':''),onClick:function(){setSelId(c.id===selId?null:c.id);}},
-        h('div',{className:'row bw',translate:'no'},
-          h('div',null,h('div',{style:{fontWeight:700}},c.name),h('div',{className:'muted',style:{fontSize:11}},c.room+(c.phone?' · '+c.phone:''))),
-          h('div',{style:{textAlign:'right'}},h('div',{style:{fontWeight:700,color:'var(--primary)'}},'₹'+finalTotal(c)),h('div',{className:'muted',style:{fontSize:10}},fmtDT(c.date)))
-        ),
-        // key=c.id → switching orders remounts the panel, resetting its local
-        // discount/adjustment/reason inputs instead of carrying over stale values.
-        c.id===selId&&h(OrderPanel,{key:c.id,cust:c,menu,cats,upsertItem,settle,delCust,setBillId,setDiscount:props.setDiscount,setAdjustment:props.setAdjustment,updateCustomer:props.updateCustomer})
-      );
-    })
+    menuErr&&h('div',{className:'msg-err'},menuErr),
+    h('div',{className:'tools'},
+      onNew&&h('button',{className:'btn btn-a',onClick:onNew},btn('plus','New order')),
+      h('input',{'data-search':'',type:'search','aria-label':t('Search customer / room…'),placeholder:t('Search customer / room…'),value:q,onChange:function(e){setQ(e.target.value);}})),
+    active.length===0?h('div',{className:'empty card'},t('No open tables. Tap New order when guests sit down.')):
+    h('div',{className:'floor'},
+      h('div',null,
+        list.length===0&&h('div',{className:'empty'},t('No matches.')),
+        list.map(function(c){
+          var on=c.id===selId,n=itemCount(c);
+          return h('div',{key:c.id,className:'ccard'+(on?' sel':'')},
+            h('button',{type:'button',className:'tk',translate:'no','aria-expanded':on,onClick:function(){setSelId(on?null:c.id);}},
+              h('span',{className:'tk-room'},c.room),
+              n?h('span',{className:'tk-amt'},inr(finalTotal(c))):h('span',{className:'tk-amt none'},t('No items yet')),
+              h('span',{className:'tk-who'},c.name+(c.phone?', '+fmtPhone(c.phone):'')),
+              h('span',{className:'tk-when'},(n?plural(n,'item','items')+', ':'')+shortWhen(c.date))),
+            on&&!wide&&panel(c));
+        })),
+      wide&&h('div',{className:'floor-pane'+(open?'':' idle')},open?panel(open):t('Pick a table to see its order.')))
   );
 }
 
@@ -1744,135 +1761,108 @@ function OrderPanel(props){
     var fullCss='@page{size:80mm auto;margin:3mm}'+css;
     printInNewWindow(title,fullCss,bodyHtml);
   }
-  return h('div',{onClick:function(e){e.stopPropagation();}},
-    h('div',{className:'hr'}),
-    h('div',{style:{fontSize:11,color:'var(--primary)',fontWeight:600,marginBottom:4}},t('Add items')),
-    h('input',{placeholder:t('Search menu…'),value:q,onChange:function(e){setQ(e.target.value);},style:{marginBottom:6}}),
-    h('div',{className:'cats'},cats.map(function(c){return h('button',{key:c,className:cat===c?'on':'',title:c,onClick:function(){setCat(c);},style:{fontSize:12,padding:'6px 12px',lineHeight:1,display:'flex',alignItems:'center',gap:6},translate:'no'},catIcon(c,16),c);})),
-    h('div',{className:'sb'},filtered.length===0?h('div',{style:{fontSize:12,color:'var(--text-2)',padding:8}},t('No items.')):
+  return h('div',{className:'op'},
+    props.wide&&h('div',{className:'op-head',translate:'no'},h('h2',null,cust.room),h('span',null,cust.name+(cust.phone?', '+fmtPhone(cust.phone):''))),
+    h('section',{className:'op-pick','aria-label':t('Add items')},
+      h('input',{type:'search','aria-label':t('Search menu…'),placeholder:t('Search menu…'),value:q,onChange:function(e){setQ(e.target.value);}}),
+      h('div',{className:'cats'},cats.map(function(c){var on=!qq&&cat===c;return h('button',{key:c,type:'button',className:on?'on':'','aria-pressed':on,onClick:function(){setCat(c);setQ('');},translate:'no'},catIcon(c,16),c);})),
+      filtered.length===0?h('div',{className:'empty'},t('No items.')):
       filtered.map(function(mi){
         var inO=cust.items.find(function(i){return i.id===mi.id;});
         return h('div',{key:mi.id,className:'mi-pick'+(inO?' in':''),onClick:function(){upsertItem(cust.id,mi.id,1);}},
-          h(Chip,{cat:mi.cat,cats}),
+          qq&&h(Chip,{cat:mi.cat}),
           h('span',{className:'mi-name',translate:'no'},mi.name),
           h('span',{className:'mi-price'},'₹'+mi.price),
-          inO&&h('button',{className:'qb',onClick:function(e){e.stopPropagation();upsertItem(cust.id,mi.id,-1);}},'−'),
-          inO&&h('span',{className:'mi-qty'},inO.qty),
-          h('button',{className:'qb qb-add',onClick:function(e){e.stopPropagation();upsertItem(cust.id,mi.id,1);}},'+')
+          inO&&h('button',{type:'button',className:'qb','aria-label':t('Remove one')+': '+mi.name,onClick:function(e){e.stopPropagation();upsertItem(cust.id,mi.id,-1);}},'−'),
+          inO&&h('span',{className:'qty'},inO.qty),
+          h('button',{type:'button',className:'qb qb-add','aria-label':t('Add one')+': '+mi.name,onClick:function(e){e.stopPropagation();upsertItem(cust.id,mi.id,1);}},'+')
         );
       })
     ),
-    // ── Visible section divider between menu picker and current bill ──
-    cust.items.length>0&&h('div',{style:{borderTop:'2px dashed var(--primary)',marginTop:10,marginBottom:6,paddingTop:8}}),
-    cust.items.length>0&&h('div',{className:'cur-order'},
-      h('div',{style:{fontSize:11,color:'var(--green)',fontWeight:600,marginBottom:6}},t('Current order')),
-      h('div',{className:'sb'},cust.items.map(function(it){
-        var tms=itemTimes(it);
-        return h('div',{key:it.id,className:'li'},
-          h(Chip,{cat:it.cat,cats}),
-          h('div',{style:{flex:1,minWidth:0},translate:'no'},
-            h('div',{style:{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},it.name),
-            tms.length>0&&h('div',{style:{fontSize:9,color:'var(--text-3)'}},
-              tms.length<=3
-                ? tms.map(timeOf).join(' · ')
-                : timeOf(tms[0])+' … '+timeOf(tms[tms.length-1])+' ('+tms.length+'×)')
-          ),
-          h('button',{className:'qb',onClick:function(){upsertItem(cust.id,it.id,-1);}},'-'),
-          h('span',{style:{minWidth:14,textAlign:'center'}},it.qty),
-          h('button',{className:'qb',onClick:function(){upsertItem(cust.id,it.id,1);}},'+'),
-          h('span',{style:{minWidth:44,textAlign:'right',fontWeight:700}},'₹'+(it.price*it.qty))
-        );
-      })),
-      // Working breakdown (staff screen only)
-      h('div',{style:{paddingTop:5,fontSize:12}},
-        h('div',{className:'row bw'},h('span',{className:'muted'},'Items subtotal'),h('span',null,'₹'+raw)),
-        dAmt>0&&h('div',{className:'row bw',style:{color:'var(--green)'}},
-          h('span',null,'Discount ('+cust.discount_pct+'%)'),h('span',null,'-₹'+dAmt)
-        ),
-        cust.adjustment_on&&aAmt!==0&&h('div',{className:'row bw',style:{color:(aAmt<0?'var(--green)':'var(--red)')}},
-          h('span',null,'Adjustment'),h('span',null,(aAmt>0?'+':'')+'₹'+aAmt)
-        ),
-        h('div',{className:'row bw',style:{fontWeight:700,fontSize:14,paddingTop:3,borderTop:'1px solid var(--border)',marginTop:3}},
-          h('span',null,'Total'),
-          h('span',{style:{color:grand===0?'var(--red)':'var(--primary)'}},'₹'+grand)
-        )
-      )
-    ),
-    h('div',{className:'hr'}),
-    // Discount % — value-driven (no checkbox). Any value > 0 applies it.
-    h('div',{className:'row',style:{marginBottom:6,gap:6}},
-      h('span',{style:{fontSize:12,fontWeight:600,flex:1}},'Discount %'),
-      h('input',{type:'number',value:disc,placeholder:'0',min:0,max:100,style:{width:70},
-        onChange:function(e){setDisc(e.target.value);},
-        onBlur:function(){setDiscount(cust.id,disc);},
-        onKeyDown:function(e){if(e.key==='Enter')setDiscount(cust.id,disc);}}),
-      h('span',{className:'muted',style:{fontSize:12}},'%')
-    ),
-    // Adjustment — value-driven (no checkbox). Any non-zero value applies it.
-    h('div',{className:'row',style:{marginBottom:4,gap:6}},
-      h('span',{style:{fontSize:12,fontWeight:600,flex:1}},'Adjustment'),
-      h('span',{className:'muted',style:{fontSize:12}},'₹'),
-      h('input',{type:'number',value:adj,placeholder:'0',style:{width:70},
-        onChange:function(e){setAdj(e.target.value);},
-        onBlur:function(){setAdjustment(cust.id,adj);},
-        onKeyDown:function(e){if(e.key==='Enter')setAdjustment(cust.id,adj);}})
-    ),
-    h('div',{className:'muted',style:{fontSize:10,marginBottom:6}},'Adjustment: + amount for extra charge, - amount to deduct.'),
-    // Reason field — auto-enabled & mandatory when a discount/adjustment value is entered.
-    h('div',{style:{marginBottom:4}},
-      h('div',{className:'row bw',style:{marginBottom:3}},
-        h('span',{style:{fontSize:12,fontWeight:600,color:reasonNeeded?'var(--primary)':'var(--text-3)'}},
-          'Reason'+(reasonNeeded?' *':'')),
-        reasonNeeded&&!reason.trim()&&h('span',{style:{fontSize:10,color:'#991B1B',fontWeight:700}},'Required')
+    h('section',{className:'op-bill','aria-label':t('Current order')},
+      h('div',{className:'slip'},h('div',{className:'cur-order'},
+        h('div',{className:'ttl',style:{margin:0}},t('Current order')),
+        cust.items.length===0?h('div',{className:'muted',style:{padding:'12px 0'}},t(props.wide?'Tap an item to start this order.':'Tap an item above to start this order.')):
+        cust.items.map(function(it){
+          var tms=itemTimes(it);
+          return h('div',{key:it.id,className:'li'},
+            h('div',{className:'ord',translate:'no'},
+              h('div',{className:'ord-n'},it.name),
+              tms.length>0&&h('div',{className:'ord-t'},
+                tms.length<=3
+                  ? tms.map(timeOf).join(', ')
+                  : timeOf(tms[0])+' to '+timeOf(tms[tms.length-1])+' ('+tms.length+'×)')
+            ),
+            h('button',{type:'button',className:'qb','aria-label':t('Remove one')+': '+it.name,onClick:function(){upsertItem(cust.id,it.id,-1);}},'−'),
+            h('span',{className:'qty'},it.qty),
+            h('button',{type:'button',className:'qb','aria-label':t('Add one')+': '+it.name,onClick:function(){upsertItem(cust.id,it.id,1);}},'+'),
+            h('span',{className:'ord-a'},inr(it.price*it.qty))
+          );
+        }),
+        // Working breakdown (staff screen only)
+        cust.items.length>0&&grand!==raw&&h('div',{className:'sum',style:{paddingTop:8}},h('span',null,t('Subtotal')),h('span',null,inr(raw))),
+        cust.items.length>0&&dAmt>0&&h('div',{className:'sum off'},h('span',null,t('Discount')+' ('+cust.discount_pct+'%)'),h('span',null,'−'+inr(dAmt))),
+        cust.items.length>0&&cust.adjustment_on&&aAmt!==0&&h('div',{className:'sum '+(aAmt<0?'off':'add')},h('span',null,t('Adjustment')),h('span',null,(aAmt>0?'+':'−')+inr(Math.abs(aAmt)))),
+        cust.items.length>0&&h('div',{className:'sum tot'},h('span',null,t('Total')),h('span',null,inr(grand)))
+      )),
+      // Discount % and Adjustment are value-driven (no checkbox). Any non-zero value applies.
+      h('div',{className:'op-adj'},
+        h('label',null,h('span',{className:'lbl'},t('Discount')+' %'),
+          h('input',{type:'number',inputMode:'decimal',value:disc,placeholder:'0',min:0,max:100,
+            onChange:function(e){setDisc(e.target.value);},
+            onBlur:function(){setDiscount(cust.id,disc);},
+            onKeyDown:function(e){if(e.key==='Enter')setDiscount(cust.id,disc);}})),
+        h('label',null,h('span',{className:'lbl'},t('Adjustment')+' ₹'),
+          h('input',{type:'number',value:adj,placeholder:'0',
+            onChange:function(e){setAdj(e.target.value);},
+            onBlur:function(){setAdjustment(cust.id,adj);},
+            onKeyDown:function(e){if(e.key==='Enter')setAdjustment(cust.id,adj);}}))
       ),
-      h('input',{value:reason,disabled:!reasonNeeded,
-        placeholder:reasonNeeded?'Why is discount/adjustment applied?':'Enter a discount or adjustment first',
-        style:{background:reasonNeeded?'var(--surface)':'var(--surface-2)',borderColor:reasonNeeded&&!reason.trim()?'#991B1B':undefined},
-        onChange:function(e){setReason(e.target.value);},
-        onBlur:function(){if(updateCustomer)updateCustomer(cust.id,{reason:reason.trim()});},
-        onKeyDown:function(e){if(e.key==='Enter'&&updateCustomer)updateCustomer(cust.id,{reason:reason.trim()});}})
-    ),
-    h('div',{className:'hr'}),
-    h('div',{className:'row',style:{gap:5}},
-      h('button',{className:'btn xs',onClick:function(){setBillId(cust.id);}},btn('receipt','Bill')),
-      h('button',{className:'btn xs',translate:'no',onClick:function(){if(!cust.items.length){alert('No items to send to kitchen.');return;}setKotOpen(true);}},btn('chef','KOT')),
-      h('button',{className:'btn btn-g xs',onClick:function(){settle(cust.id);}},btn('check','Settle')),
-      h('button',{className:'btn btn-r xs',onClick:function(){delCust(cust.id);}},ic('trash'))
+      h('div',{className:'hint'},t('Adjustment: 50 adds ₹50 to the bill, -50 takes ₹50 off.')),
+      // Reason: mandatory when a discount/adjustment value is entered, hidden when there is none.
+      (reasonNeeded||reason)&&h('label',{className:'op-why'},
+        h('span',{className:'lbl'},t('Reason')+' ',reasonNeeded&&!reason.trim()&&h('span',{className:'need'},t('Required'))),
+        h('input',{value:reason,disabled:!reasonNeeded,placeholder:t('Why is the bill changed?'),
+          onChange:function(e){setReason(e.target.value);},
+          onBlur:function(){if(updateCustomer)updateCustomer(cust.id,{reason:reason.trim()});},
+          onKeyDown:function(e){if(e.key==='Enter'&&updateCustomer)updateCustomer(cust.id,{reason:reason.trim()});}})),
+      h('div',{className:'op-acts'},
+        h('button',{type:'button',className:'btn btn-g settle',onClick:function(){settle(cust.id);}},ic('check'),h('span',null,t('Settle')+(cust.items.length?' '+inr(grand):''))),
+        h('button',{type:'button',className:'btn',onClick:function(){setBillId(cust.id);}},btn('receipt','Bill')),
+        h('button',{type:'button',className:'btn',translate:'no',onClick:function(){if(!cust.items.length){alert('No items to send to kitchen.');return;}setKotOpen(true);}},btn('chef','KOT')),
+        ib('trash','Delete',function(){delCust(cust.id);},'del')
+      )
     ),
     // KOT confirmation modal (mirrors the Bill button's modal workflow): preview
     // the kitchen ticket, then Print or Cancel — no direct-to-printer send.
     kotOpen&&h('div',{className:'ovl',onClick:function(){setKotOpen(false);}},
-      h('div',{className:'modal',style:{maxWidth:380},onClick:function(e){e.stopPropagation();}},
+      h('div',{className:'modal',role:'dialog','aria-modal':'true',style:{maxWidth:400},onClick:function(e){e.stopPropagation();}},
         h('div',{className:'mhdr'},
-          h('span',{style:{fontWeight:700,fontSize:13}},[ic('chef'),' Kitchen Order (KOT)']),
-          h('button',{className:'btn xs',onClick:function(){setKotOpen(false);}},ic('x'))
+          h('span',{className:'mhdr-t'},t('Kitchen Order (KOT)')),
+          ib('x','Close',function(){setKotOpen(false);})
         ),
         h('div',{className:'mbody'},
           // Actual kitchen-ticket preview (item names + every add-time + count) —
           // the real KOT content, not a copy of the order panel. translate:'no' keeps
           // it exactly as entered (names + the ticket format) like the printed KOT.
-          h('div',{className:'cur-order',translate:'no',style:{fontSize:13}},
-            h('div',{style:{textAlign:'center',borderBottom:'1px dashed var(--border)',paddingBottom:8,marginBottom:8}},
-              h('div',{style:{fontSize:16,fontWeight:800,letterSpacing:2}},'KITCHEN ORDER'),
-              h('div',{style:{fontSize:11,color:'var(--text-2)'}},HOTEL_NAME+' — KOT')
-            ),
-            h('div',{style:{fontSize:12}},h('strong',null,cust.name||'—'),'   Room/Table: ',h('strong',null,cust.room||'—')),
-            h('div',{style:{fontSize:11,color:'var(--text-2)',borderBottom:'1px dashed var(--border)',paddingBottom:8,marginBottom:6}},dateOf(cust.date)+'   '+timeStr()),
+          h('div',{className:'slip'},h('div',{className:'cur-order',translate:'no'},
+            h('div',{className:'kot-room'},cust.room||'—'),
+            h('div',null,cust.name||'—'),
+            h('div',{className:'kot-when muted'},dateOf(cust.date)+', '+timeStr()),
             cust.items.map(function(it){
               var tms=itemTimes(it);
-              return h('div',{key:it.id,style:{padding:'6px 0',borderBottom:'1px dotted var(--border)'}},
-                h('div',{style:{display:'flex',justifyContent:'space-between',gap:8,fontWeight:700,fontSize:14}},
+              return h('div',{key:it.id,className:'kot-li'},
+                h('div',{className:'kot-n'},
                   h('span',null,it.name),
                   h('span',{style:{flexShrink:0}},'×'+(Number(it.qty)||0))
                 ),
-                tms.length>0&&h('div',{style:{fontSize:9,color:'var(--text-3)',marginTop:2,lineHeight:1.5}},tms.map(timeOf).join(' · '))
+                tms.length>0&&h('div',{className:'ord-t'},tms.map(timeOf).join(', '))
               );
-            }),
-            h('div',{style:{textAlign:'center',fontSize:10,color:'var(--text-2)',marginTop:10}},'--- Prepare above items ---')
-          ),
-          h('div',{className:'row',style:{gap:6,marginTop:12}},
-            h('button',{className:'btn',style:{flex:1,justifyContent:'center'},onClick:function(){setKotOpen(false);}},'Cancel'),
-            h('button',{className:'btn btn-a',style:{flex:1,justifyContent:'center'},onClick:function(){setKotOpen(false);printKOT();}},btn('printer','Print'))
+            })
+          )),
+          h('div',{className:'two'},
+            h('button',{className:'btn',onClick:function(){setKotOpen(false);}},t('Cancel')),
+            h('button',{className:'btn btn-a',onClick:function(){setKotOpen(false);printKOT();}},btn('printer','Print'))
           )
         )
       )
@@ -1966,43 +1956,43 @@ function NewTab(props){
 
   var hasContacts=!!(navigator.contacts&&navigator.contacts.select);
 
-  return h('div',null,
+  return h('div',null,h('div',{className:'form-col'},
     // Repeat-customer search card
     pastCustomers.length>0&&h('div',{className:'card'},
-      h('div',{className:'ttl'},'Repeat Customer?'),
-      h('div',{className:'muted',style:{fontSize:11,marginBottom:6}},'Search by name or phone — fills the form automatically.'),
-      h('input',{'data-search':'',type:'search',placeholder:'Type name or phone (min 2 chars)…',value:search,onChange:function(e){setSearch(e.target.value);}}),
-      matches.length>0&&h('div',{style:{marginTop:6,maxHeight:160,overflowY:'auto',border:'1px solid var(--border)',borderRadius:6}},
+      h('div',{className:'ttl'},t('Been here before?')),
+      h('div',{className:'hint'},t('Search by name or phone to fill the form.')),
+      h('input',{'data-search':'',type:'search',placeholder:t('Name or phone'),'aria-label':t('Name or phone'),value:search,onChange:function(e){setSearch(e.target.value);}}),
+      matches.length>0&&h('div',{style:{marginTop:8}},
         matches.map(function(c){
-          return h('div',{key:c.id,style:{padding:'6px 10px',borderBottom:'1px solid var(--surface-2)',cursor:'pointer',fontSize:12},onClick:function(){pickCustomer(c);}},
-            h('div',{style:{fontWeight:700}},c.name),
-            h('div',{className:'muted',style:{fontSize:10}},(c.phone||'no phone')+' · last visit '+fmtDT(c.date))
+          return h('button',{key:c.id,type:'button',className:'past',onClick:function(){pickCustomer(c);}},
+            h('b',null,c.name),
+            h('span',null,(c.phone?fmtPhone(c.phone)+', ':'')+'last here '+fmtDT(c.date))
           );
         })
       ),
-      search.length>=2&&matches.length===0&&h('div',{className:'muted',style:{fontSize:11,marginTop:6}},'No matches.')
+      search.length>=2&&matches.length===0&&h('div',{className:'hint'},t('No matches.'))
     ),
     h('div',{className:'card'},
-      h('div',{className:'ttl'},'New Customer'),
-      h('div',{className:'muted',style:{fontSize:11,marginBottom:10}},"Today's customers: "+todayCnt),
-      h('div',{style:{marginBottom:8}},
-        h('div',{className:'muted',style:{fontSize:11,marginBottom:3}},'Name *'),
-        h('input',{value:name,onChange:function(e){setName(e.target.value);},placeholder:'Customer name',onKeyDown:function(e){if(e.key==='Enter')submit();}})
+      h('div',{className:'ttl'},t('New order')),
+      h('div',{className:'hint'},t("Today's customers")+': '+todayCnt),
+      h('div',{className:'fld'},
+        h('span',{className:'lbl'},t('Name')),
+        h('input',{value:name,onChange:function(e){setName(e.target.value);},'aria-label':t('Name'),placeholder:'Customer name',onKeyDown:function(e){if(e.key==='Enter')submit();}})
       ),
-      h('div',{style:{marginBottom:8}},
-        h('div',{className:'muted',style:{fontSize:11,marginBottom:3}},'Room / Table *'),
-        h('input',{value:room,onChange:function(e){setRoom(e.target.value);},placeholder:'Room 5 or Table 3',onKeyDown:function(e){if(e.key==='Enter')submit();}})
+      h('div',{className:'fld'},
+        h('span',{className:'lbl'},t('Room or table')),
+        h('input',{value:room,onChange:function(e){setRoom(e.target.value);},'aria-label':t('Room or table'),placeholder:'Room 5 or Table 3',onKeyDown:function(e){if(e.key==='Enter')submit();}})
       ),
-      h('div',{style:{marginBottom:8}},
-        h('div',{className:'muted',style:{fontSize:11,marginBottom:3}},'Phone (optional)'),
+      h('div',{className:'fld'},
+        h('span',{className:'lbl'},t('Phone (optional)')),
         h('div',{className:'row',style:{gap:4}},
-          h('input',{value:phone,onChange:function(e){setPhone(e.target.value);},placeholder:'10 digits',onKeyDown:function(e){if(e.key==='Enter')submit();},style:{flex:1}}),
-          hasContacts&&h('button',{className:'btn xs',style:{flexShrink:0},onClick:pickFromContacts,title:'Pick from device contacts (Chrome Android only)'},ic('smartphone'))
+          h('input',{value:phone,onChange:function(e){setPhone(e.target.value);},'aria-label':t('Phone'),type:'tel',placeholder:'10 digits',onKeyDown:function(e){if(e.key==='Enter')submit();},style:{flex:1}}),
+          hasContacts&&ib('smartphone','Pick from phone contacts',pickFromContacts)
         ),
-        !hasContacts&&h('div',{className:'muted',style:{fontSize:10,marginTop:2}},'Tip: Use Chrome on Android to pick from contacts.')
+        !hasContacts&&h('div',{className:'hint'},'Chrome on Android can fill this from your contacts.')
       ),
-      h('div',{style:{marginBottom:8}},
-        h('div',{className:'muted',style:{fontSize:11,marginBottom:3}},'Bill Date'),
+      h('div',{className:'fld'},
+        h('span',{className:'lbl'},t('Bill date')),
         admin
           ? h('div',null,
               h('input',{type:'date',value:billDate,min:minYMD,max:todayYMD,
@@ -2013,20 +2003,48 @@ function NewTab(props){
                   else if(v<minYMD){setMsg('Backdated bills are limited to the past 15 days.');v=minYMD;setTimeout(function(){setMsg('');},3000);}
                   setBillDate(v);
                 }}),
-              billDate!==todayYMD&&h('div',{style:{fontSize:10,color:'var(--primary)',marginTop:2,fontWeight:600}},'⚠ Backdated bill — '+billDate)
+              billDate!==todayYMD&&h('div',{className:'say bad'},'Backdated bill: '+billDate)
             )
           : h('div',null,
-              h('input',{type:'date',value:todayYMD,disabled:true,style:{background:'var(--surface-2)'}}),
-              h('div',{style:{fontSize:10,color:'var(--text-2)',marginTop:2}},'Backdated bills are admin-only.')
+              h('input',{type:'date',value:todayYMD,disabled:true}),
+              h('div',{className:'hint'},'Only an admin can change the bill date.')
             )
       ),
-      h('button',{className:'btn btn-a',style:{width:'100%',marginTop:4,justifyContent:'center'},onClick:submit,disabled:busy},busy&&h('span',{className:'spin'}),'Add Customer'),
-      msg&&h('div',{style:{marginTop:6,fontSize:12,color:msg.indexOf('!')!==-1||msg.indexOf('✓')!==-1?'#166534':'#991B1B',textAlign:'center'}},msg)
+      h('button',{className:'btn btn-a',style:{width:'100%'},onClick:submit,disabled:busy},busy&&h('span',{className:'spin'}),t('Start order')),
+      msg&&h('div',{className:'say '+(msg.indexOf('!')!==-1||msg.indexOf('✓')!==-1?'ok':'bad'),role:'status'},msg)
     )
-  );
+  ));
 }
 
 // ── HISTORY TAB ────────────────────────────────────
+function Pager(props){
+  var page=props.page,total=props.total,go=props.go,nums=[];
+  var shown=Math.min(7,total),start=Math.max(0,Math.min(page-3,total-shown));
+  for(var p=start;p<start+shown;p++)nums.push(p);
+  return h('nav',{className:'pager','aria-label':'Pages'},
+    h('button',{className:'btn xs',onClick:function(){go(Math.max(0,page-1));},disabled:page<=0},btn('left','Prev')),
+    // Page numbers stay on ONE row; overflow scrolls horizontally instead of wrapping.
+    h('div',{className:'pager-n'},nums.map(function(p){
+      return h('button',{key:p,className:'btn xs'+(p===page?' on':''),'aria-current':p===page?'page':null,onClick:function(){go(p);}},p+1);
+    })),
+    h('button',{className:'btn xs',onClick:function(){go(Math.min(total-1,page+1));},disabled:page>=total-1},btnR('Next','right')));
+}
+// One settled bill. `by` is the staff name; `onDel` is admin-only.
+function billRow(c,by,onBill,onDel){
+  var items=c.items||[];
+  return h('div',{key:c.id,className:'led'},
+    h('div',{className:'led-who',translate:'no'},c.name+' ',h('span',null,c.room)),
+    h('div',{className:'led-ref'},
+      c.bill_no&&h('span',null,fmtBill(c.bill_no)),
+      c.settled_at&&h('span',null,fmtDT(billDateTime(c))),
+      by&&h('span',{translate:'no'},by)),
+    h('div',{className:'led-what',translate:'no'},
+      items.slice(0,3).map(function(i){return i.name+' ×'+i.qty;}).join(', ')+(items.length>3?' +'+(items.length-3):''),
+      (c.discount_on||c.adjustment_on)&&c.reason&&h('span',{className:'why'},t('Reason')+': '+c.reason)),
+    h('div',{className:'led-amt'},inr(finalTotal(c))),
+    h('div',{className:'led-act'},ib('receipt','Bill',onBill),onDel&&ib('trash','Delete',onDel,'del')));
+}
+
 function HistoryTab(props){
   var settled=props.settled,todayRev=props.todayRev,todaySett=props.todaySett;
   var cats=props.cats,setBillId=props.setBillId,delCust=props.delCust;
@@ -2054,32 +2072,18 @@ function HistoryTab(props){
     var myRev=mine.reduce(function(s,c){return s+finalTotal(c);},0);
     return h('div',null,
       h('div',{className:'metrics'},
-        h('div',{className:'met'},h('div',{className:'ml'},'My Revenue Today'),h('div',{className:'mv'},'₹'+myRev)),
-        h('div',{className:'met'},h('div',{className:'ml'},'My Bills Today'),h('div',{className:'mv'},mine.length)),
-        h('div',{className:'met'},h('div',{className:'ml'},'Date'),h('div',{style:{fontSize:12,fontWeight:700,marginTop:2}},todayStr()))
+        h('div',null,h('div',{className:'ml'},t('My Revenue Today')),h('div',{className:'mv'},inr(myRev))),
+        h('div',null,h('div',{className:'ml'},t('My Bills Today')),h('div',{className:'mv'},mine.length)),
+        h('div',null,h('div',{className:'ml'},t('Date')),h('div',{className:'mv sm'},todayStr()))
       ),
       h('div',{className:'card'},
-        h('div',{className:'ttl'},"Today's Orders — Mine"),
-        h('div',{className:'muted',style:{fontSize:11,marginBottom:8}},'Your settled orders from today only.'),
-        mine.length===0?h('div',{className:'empty'},'No settled orders yet today.'):
-        mine.map(function(c){
-          var t=finalTotal(c);
-          return h('div',{key:c.id,className:'li',style:{flexDirection:'column',alignItems:'stretch',gap:3,paddingBottom:6}},
-            h('div',{className:'row bw'},
-              h('span',{style:{fontWeight:700}},c.name+' · '+c.room),
-              h('div',{className:'row',style:{gap:4}},h('span',{style:{fontWeight:700,color:'var(--primary)'}},'₹'+t),
-                h('button',{className:'btn xs',onClick:function(){setBillId(c.id);}},btn('receipt','Bill')))
-            ),
-            h('div',{className:'row',style:{gap:5}},h('span',{className:'muted',style:{fontSize:10}},fmtDT(billDateTime(c))),h('span',{className:'tag-s'},'Settled'),c.bill_no&&h('span',{style:{fontSize:10,fontWeight:700,color:'var(--primary)'}},fmtBill(c.bill_no))),
-            h('div',{style:{fontSize:11,color:'var(--text-2)'}},c.items.slice(0,3).map(function(i){return i.name+'×'+i.qty;}).join(', ')+(c.items.length>3?', …':'')),
-            (c.discount_on||c.adjustment_on)&&c.reason&&h('div',{style:{fontSize:11,color:'var(--primary)',fontStyle:'italic'}},'Reason: '+c.reason)
-          );
-        })
+        h('div',{className:'ttl'},t('My bills today')),
+        mine.length===0?h('div',{className:'empty'},t('Bills you settle today are listed here.')):
+        mine.map(function(c){return billRow(c,'',function(){setBillId(c.id);});})
       )
     );
   }
 
-  var allRev=settled.reduce(function(s,c){return s+finalTotal(c);},0);
   var staffList=users.filter(function(u){return u.active!==false;});
   var shown=settled.filter(function(c){
     if(selStaff!=='all'&&(c.added_by||'')!==selStaff)return false;
@@ -2191,84 +2195,42 @@ function HistoryTab(props){
   // stays focused on browsing/searching past bills (no duplicated figures here).
   return h('div',null,
     h('div',{className:'card'},
-      h('div',{className:'row bw',style:{marginBottom:10,flexWrap:'wrap',gap:6}},
-        h('div',{className:'ttl',style:{margin:0}},'Billing History'),
-        h('div',{className:'row',style:{gap:4}},
-          shown.length>0&&h('button',{className:'btn xs btn-g',onClick:exportCSV,title:'Download filtered orders as Excel (.xlsx)'},btn('download','Export Excel')),
-          hasFilter&&h('button',{className:'btn xs btn-r',onClick:function(){setSearchName('');setDateFrom('');setDateTo('');setSelStaff('all');setFilterMode('date');}},btn('x','Clear'))
+      h('div',{className:'row bw',style:{marginBottom:12,minHeight:40}},
+        h('div',{className:'ttl',style:{margin:0}},t('Billing History')),
+        h('div',{className:'row'},
+          hasFilter&&h('button',{className:'btn xs',onClick:function(){setSearchName('');setDateFrom('');setDateTo('');setSelStaff('all');setFilterMode('date');}},btn('x','Clear')),
+          shown.length>0&&h('button',{className:'btn xs',onClick:exportCSV,title:'Download these bills as Excel (.xlsx)'},btn('download','Export Excel'))
         )
       ),
-      h('div',{className:'cats',style:{marginBottom:8}},['date','month','year'].map(function(m){
-        return h('button',{key:m,className:filterMode===m?'on':'',onClick:function(){setFilterMode(m);}},{date:'By Date',month:'By Month',year:'By Year'}[m]);
-      })),
-      filterMode==='date'&&h('div',{className:'search-row'},
-        h('input',{type:'date',value:dateFrom,onChange:function(e){setDateFrom(e.target.value);},style:{flex:1}}),
-        h('span',{className:'muted',style:{flexShrink:0,fontSize:11}},'to'),
-        h('input',{type:'date',value:dateTo,onChange:function(e){setDateTo(e.target.value);},style:{flex:1}})
-      ),
-      filterMode==='month'&&h('div',{className:'search-row'},
-        h('select',{value:selMonth,onChange:function(e){setSelMonth(e.target.value);},style:{flex:1}},
-          months.map(function(m,i){return h('option',{key:m,value:m},monthNames[i]);})),
-        h('select',{value:selYear,onChange:function(e){setSelYear(e.target.value);},style:{flex:1}},
-          years.map(function(y){return h('option',{key:y,value:y},y);}))
-      ),
-      filterMode==='year'&&h('div',{className:'search-row'},
-        h('select',{value:selYear,onChange:function(e){setSelYear(e.target.value);},style:{flex:2}},
-          years.map(function(y){return h('option',{key:y,value:y},y);}))
-      ),
-      h('div',{className:'search-row',style:{marginTop:6}},
-        h('input',{'data-search':'',type:'search',placeholder:t('Search customer / room…'),value:searchName,onChange:function(e){setSearchName(e.target.value);},style:{flex:2}}),
-        staffList.length>0&&h('select',{value:selStaff,onChange:function(e){setSelStaff(e.target.value);},style:{flex:1,minWidth:0}},
-          h('option',{value:'all'},'All Staff'),
+      h('div',{className:'filters'},
+        h('div',{className:'seg'},['date','month','year'].map(function(m){
+          return h('button',{key:m,type:'button',className:'seg-b'+(filterMode===m?' on':''),'aria-pressed':filterMode===m,onClick:function(){setFilterMode(m);}},t({date:'By Date',month:'By Month',year:'By Year'}[m]));
+        })),
+        h('div',{className:'span'},
+          filterMode==='date'&&h('input',{type:'date','aria-label':'From date',value:dateFrom,onChange:function(e){setDateFrom(e.target.value);}}),
+          filterMode==='date'&&h('span',{className:'muted'},t('to')),
+          filterMode==='date'&&h('input',{type:'date','aria-label':'To date',value:dateTo,onChange:function(e){setDateTo(e.target.value);}}),
+          filterMode==='month'&&h('select',{value:selMonth,'aria-label':'Month',onChange:function(e){setSelMonth(e.target.value);}},
+            months.map(function(m,i){return h('option',{key:m,value:m},monthNames[i]);})),
+          filterMode!=='date'&&h('select',{value:selYear,'aria-label':'Year',onChange:function(e){setSelYear(e.target.value);}},
+            years.map(function(y){return h('option',{key:y,value:y},y);}))),
+        h('input',{'data-search':'',type:'search','aria-label':t('Search customer / room…'),placeholder:t('Search customer / room…'),value:searchName,onChange:function(e){setSearchName(e.target.value);}}),
+        staffList.length>0&&h('select',{value:selStaff,'aria-label':'Staff',onChange:function(e){setSelStaff(e.target.value);}},
+          h('option',{value:'all'},t('All staff')),
           staffList.map(function(u){return h('option',{key:u.id,value:u.email},initCap(u.display_name||u.email.split('@')[0]));})
         )
       ),
-      h('div',{className:'row bw',style:{fontSize:11,color:'var(--text-2)',margin:'6px 0 8px'}},
-        h('span',null,shown.length+' record'+(shown.length!==1?'s':'')+(hasFilter?' (filtered)':'')+(shown.length>PAGE_SIZE?' — page '+(safePage+1)+'/'+totalPages:'')),
-        shown.length>0&&h('span',{style:{fontWeight:700,color:'var(--primary)'}},'Total: ₹'+shownRev)
+      h('div',{className:'led-sum'},
+        h('span',null,plural(shown.length,'bill','bills')+(shown.length>PAGE_SIZE?', '+t('page')+' '+(safePage+1)+'/'+totalPages:'')),
+        shown.length>0&&h('span',null,t('Total')+' ',h('b',null,inr(shownRev)))
       ),
-      shown.length===0?h('div',{className:'empty'},'No records found.'):
+      shown.length===0?h('div',{className:'empty'},t(settled.length===0?'Every bill you settle is kept here.':'No bill matches these filters.')):
       pageItems.map(function(c){
-        var t=finalTotal(c);
         var su=staffList.find(function(u){return u.email===c.added_by;});
-        var sn=initCap(su?(su.display_name||su.email.split('@')[0]):(c.added_by||''));
-        return h('div',{key:c.id,className:'li',style:{flexDirection:'column',alignItems:'stretch',gap:3,paddingBottom:6}},
-          h('div',{className:'row bw'},
-            h('span',{style:{fontWeight:700}},c.name+' · '+c.room),
-            h('div',{className:'row',style:{gap:4}},
-              h('span',{style:{fontWeight:700,color:'var(--primary)'}},'₹'+t),
-              h('button',{className:'btn xs',onClick:function(){setBillId(c.id);}},btn('receipt','Bill')),
-              h('button',{className:'btn btn-r xs',onClick:function(){delCust(c.id);}},ic('trash'))
-            )
-          ),
-          h('div',{className:'row',style:{gap:5,flexWrap:'wrap'}},
-            c.settled_at&&h('span',{className:'muted',style:{fontSize:10}},fmtDT(billDateTime(c))),c.bill_no&&h('span',{style:{fontSize:10,fontWeight:700,color:'var(--primary)'}},fmtBill(c.bill_no)),
-            h('span',{className:'tag-s'},'Settled'),
-            sn&&h('span',{style:{fontSize:10,color:'var(--text-2)'}},'by '+sn)
-          ),
-          h('div',{style:{fontSize:11,color:'var(--text-2)'}},c.items.slice(0,3).map(function(i){return i.name+'×'+i.qty;}).join(', ')+(c.items.length>3?', …':'')),
-          (c.discount_on||c.adjustment_on)&&c.reason&&h('div',{style:{fontSize:11,color:'var(--primary)',fontStyle:'italic'}},'Reason: '+c.reason)
-        );
+        return billRow(c,initCap(su?(su.display_name||su.email.split('@')[0]):(c.added_by||'')),
+          function(){setBillId(c.id);},function(){delCust(c.id);});
       }),
-      // Pagination controls
-      shown.length>PAGE_SIZE&&h('div',{className:'row bw',style:{marginTop:10,paddingTop:8,borderTop:'1px solid var(--border)'}},
-        h('button',{className:'btn xs',onClick:function(){setPage(Math.max(0,safePage-1));},disabled:!(safePage>0),style:{flexShrink:0,opacity:safePage>0?1:0.4}},btn('left','Prev')),
-        // Page numbers stay on ONE row; overflow scrolls horizontally instead of wrapping.
-        h('div',{style:{display:'flex',gap:3,flexWrap:'nowrap',justifyContent:'center',overflowX:'auto',minWidth:0,flex:1,scrollbarWidth:'none'}},
-          (function(){
-            var btns=[];
-            var maxBtns=Math.min(7,totalPages);
-            var start=Math.max(0,Math.min(safePage-3,totalPages-maxBtns));
-            for(var p=start;p<start+maxBtns;p++){
-              (function(pp){
-                btns.push(h('button',{key:pp,className:'btn xs'+(pp===safePage?' btn-a':''),style:{minWidth:28,padding:'4px 6px',flexShrink:0},onClick:function(){setPage(pp);}},pp+1));
-              })(p);
-            }
-            return btns;
-          })()
-        ),
-        h('button',{className:'btn xs',onClick:function(){setPage(Math.min(totalPages-1,safePage+1));},disabled:!(safePage<totalPages-1),style:{flexShrink:0,opacity:safePage<totalPages-1?1:0.4}},btnR('Next','right'))
-      )
+      shown.length>PAGE_SIZE&&h(Pager,{page:safePage,total:totalPages,go:setPage})
     )
   );
 }
@@ -2299,7 +2261,7 @@ function MenuTab(props){
   var selItems=menu.filter(function(m){return m.cat===selCat;});
 
   // ── Drag-and-drop wiring (SortableJS — works on mobile touch out of the box) ──
-  // handle:'.dh' restricts drag activation to the ⋮⋮ grip. filter+preventOnFilter:false ensures
+  // handle:'.dh' restricts drag activation to the grip icon. filter+preventOnFilter:false ensures
   // taps on inputs/buttons inside rows pass through to React (otherwise Sortable swallows them).
   useEffect(function(){
     if(typeof Sortable==='undefined'||!catListRef.current)return;
@@ -2341,75 +2303,63 @@ function MenuTab(props){
     return function(){try{s.destroy();}catch(e){}};
   },[selCat,selItems.map(function(i){return i.id;}).join('|')]);
 
-  return h('div',null,
+  return h('div',null,h('div',{className:'duo'},
     h('div',{className:'card'},
-      h('div',{className:'ttl'},'Categories'),
-      h('div',{className:'muted',style:{fontSize:11,marginBottom:8}},'Drag the ⋮⋮ handle to reorder.'),
-      h('div',{className:'addbx',style:{marginBottom:10}},
-        h('div',{className:'addbx-lbl'},'Add Category'),
-        h('div',{className:'row'},
-          h('input',{placeholder:'Category name…',value:newCat,onChange:function(e){setNewCat(e.target.value);},onKeyDown:function(e){if(e.key==='Enter')doAddCat();}}),
-          h('button',{className:'btn btn-a xs',style:{flexShrink:0},onClick:doAddCat},'+ Add')
-        )
+      h('div',{className:'ttl'},t('Categories')),
+      h('div',{className:'addbx'},
+        h('input',{placeholder:t('New category'),'aria-label':t('New category'),value:newCat,onChange:function(e){setNewCat(e.target.value);},onKeyDown:function(e){if(e.key==='Enter')doAddCat();}}),
+        h('button',{className:'btn',onClick:doAddCat},btn('plus','Add'))
       ),
       h('div',{ref:catListRef},cats.map(function(cat){
         var cnt=menu.filter(function(m){return m.cat===cat;}).length;
-        if(editCatId===cat)return h('div',{key:cat,'data-cat':cat,style:{marginBottom:6}},h('div',{className:'editrow row'},
-          h('input',{value:editCatVal,onChange:function(e){setEditCatVal(e.target.value);},autoFocus:true,style:{flex:1,fontSize:12},onKeyDown:function(e){if(e.key==='Enter')doSaveCat();if(e.key==='Escape')setEditCatId(null);}}),
-          h('button',{className:'btn btn-a xs',onClick:doSaveCat},btn('check','Save')),
-          h('button',{className:'btn xs',onClick:function(){setEditCatId(null);}},'Cancel')
+        if(editCatId===cat)return h('div',{key:cat,'data-cat':cat},h('div',{className:'editrow'},
+          h('input',{value:editCatVal,'aria-label':'Category name',onChange:function(e){setEditCatVal(e.target.value);},autoFocus:true,onKeyDown:function(e){if(e.key==='Enter')doSaveCat();if(e.key==='Escape')setEditCatId(null);}}),
+          h('button',{className:'btn btn-a',onClick:doSaveCat},t('Save')),
+          h('button',{className:'btn',onClick:function(){setEditCatId(null);}},t('Cancel'))
         ));
-        return h('div',{key:cat,'data-cat':cat,style:{marginBottom:6}},
-          h('div',{className:'row bw',style:{background:cat===selCat?'var(--surface-2)':'var(--surface)',border:'1px solid var(--border)',borderRadius:8,padding:'7px 10px',cursor:'pointer'},onClick:function(){setSelCat(cat);}},
-            h('div',{className:'row',style:{gap:6,flex:1,minWidth:0}},
-              h('span',{className:'dh',title:'Drag to reorder',onClick:function(e){e.stopPropagation();},style:{cursor:'grab',touchAction:'none',userSelect:'none',color:'var(--text-3)',padding:'0 4px',fontSize:14,fontWeight:700}},'⋮⋮'),
-              h(Chip,{cat,cats}),
-              h('span',{style:{fontWeight:cat===selCat?700:400,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},cat),
-              h('span',{className:'muted',style:{fontSize:11}},cnt+' item'+(cnt!==1?'s':''))
-            ),
-            h('div',{className:'row',style:{gap:4}},
-              h('button',{className:'btn xs',onClick:function(e){e.stopPropagation();setEditCatId(cat);setEditCatVal(cat);}},btn('pencil','Rename')),
-              h('button',{className:'btn btn-r xs',onClick:function(e){e.stopPropagation();doDelCat(cat);}},btn('trash','Delete'))
-            )
+        return h('div',{key:cat,'data-cat':cat},
+          h('div',{className:'cat-row'+(cat===selCat?' on':''),onClick:function(){setSelCat(cat);}},
+            h('span',{className:'dh',title:t('Drag to reorder'),onClick:function(e){e.stopPropagation();}},ic('grip')),
+            h(Chip,{cat:cat}),
+            h('span',{className:'cat-n',translate:'no'},cat),
+            h('span',{className:'cat-c'},plural(cnt,'item','items')),
+            h('span',{className:'acts'},
+              ib('pencil','Rename',function(e){e.stopPropagation();setEditCatId(cat);setEditCatVal(cat);}),
+              ib('trash','Delete',function(e){e.stopPropagation();doDelCat(cat);},'del'))
           )
         );
       }))
     ),
     selCat&&h('div',{className:'card'},
-      h('div',{className:'row bw',style:{marginBottom:10}},h('div',{className:'ttl',style:{margin:0}},'Items in:'),h(Chip,{cat:selCat,cats})),
-      selItems.length===0&&h('div',{className:'muted',style:{fontSize:12,marginBottom:8}},'No items. Add below.'),
-      selItems.length>0&&h('div',{className:'muted',style:{fontSize:11,marginBottom:8}},'Drag the ⋮⋮ handle to reorder.'),
-      h('div',{ref:itemListRef,className:'sb',style:{marginBottom:8}},
+      h('div',{className:'ttl',translate:'no'},selCat),
+      h('div',{className:'addbx'},
+        h('input',{placeholder:t('New item'),'aria-label':t('New item'),value:newN,onChange:function(e){setNewN(e.target.value);},onKeyDown:function(e){if(e.key==='Enter')doAddItem();}}),
+        h('input',{className:'price',placeholder:'₹','aria-label':t('Price'),type:'number',min:0,value:newP,onChange:function(e){setNewP(e.target.value);},onKeyDown:function(e){if(e.key==='Enter')doAddItem();}}),
+        h('button',{className:'btn',onClick:doAddItem},btn('plus','Add'))
+      ),
+      selItems.length===0&&h('div',{className:'empty'},t('Items you add here appear on the order screen.')),
+      h('div',{ref:itemListRef},
         selItems.map(function(it){
-          if(editId===it.id)return h('div',{key:it.id,'data-itemid':it.id,className:'editrow',style:{marginBottom:4}},
-            h('div',{className:'muted',style:{fontSize:11,marginBottom:6}},'Editing: ',h('strong',null,it.name)),
-            h('div',{className:'row',style:{marginBottom:6}},
-              h('input',{value:editN,onChange:function(e){setEditN(e.target.value);},style:{flex:2},autoFocus:true,onKeyDown:function(e){if(e.key==='Enter')doSaveItem();}}),
-              h('input',{value:editP,type:'number',min:0,onChange:function(e){setEditP(e.target.value);},style:{flex:1,maxWidth:72}})
-            ),
-            h('div',{className:'row',style:{gap:4}},h('button',{className:'btn btn-a xs',onClick:doSaveItem},btn('check','Save')),h('button',{className:'btn xs',onClick:function(){setEditId(null);}},'Cancel'))
+          if(editId===it.id)return h('div',{key:it.id,'data-itemid':it.id,className:'editrow'},
+            h('input',{value:editN,'aria-label':'Item name',onChange:function(e){setEditN(e.target.value);},autoFocus:true,onKeyDown:function(e){if(e.key==='Enter')doSaveItem();}}),
+            h('input',{className:'price',value:editP,'aria-label':t('Price'),type:'number',min:0,onChange:function(e){setEditP(e.target.value);}}),
+            h('button',{className:'btn btn-a',onClick:doSaveItem},t('Save')),
+            h('button',{className:'btn',onClick:function(){setEditId(null);}},t('Cancel'))
           );
           var avail=it.available!==false;
-          return h('div',{key:it.id,'data-itemid':it.id,className:'li menu-li',style:{opacity:avail?1:0.55}},
-            h('span',{className:'dh',title:'Drag to reorder',style:{cursor:'grab',touchAction:'none',userSelect:'none',color:'var(--text-3)',padding:'0 4px',fontSize:14,fontWeight:700,flexShrink:0}},'⋮⋮'),
-            h('span',{className:'menu-name'},it.name,!avail&&h('span',{style:{fontSize:10,color:'#991B1B',fontWeight:700,marginLeft:5}},'OUT OF STOCK')),
-            h('span',{style:{fontWeight:700,color:'var(--primary)',minWidth:40,textAlign:'right'}},'₹'+it.price),
-            h('button',{className:'btn xs '+(avail?'btn-r':'btn-g'),style:{marginLeft:8},onClick:function(){toggleMenuAvail(it.id,!avail);}},avail?'Mark Out':'Mark In'),
-            h('button',{className:'btn xs',onClick:function(){setEditId(it.id);setEditN(it.name);setEditP(''+it.price);}},btn('pencil','Edit')),
-            h('button',{className:'btn btn-r xs',onClick:function(){deleteMenuItem(it.id);}},btn('trash','Del'))
+          return h('div',{key:it.id,'data-itemid':it.id,className:'menu-li'+(avail?'':' out')},
+            h('span',{className:'dh',title:t('Drag to reorder'),onClick:function(e){e.stopPropagation();}},ic('grip')),
+            h('span',{className:'menu-name',translate:'no'},it.name,!avail&&h('small',null,t('Out of stock'))),
+            h('span',{className:'menu-p'},'₹'+it.price),
+            h('button',{className:'btn xs',onClick:function(){toggleMenuAvail(it.id,!avail);}},t(avail?'Mark out':'Back in')),
+            h('span',{className:'acts'},
+              ib('pencil','Edit',function(){setEditId(it.id);setEditN(it.name);setEditP(''+it.price);}),
+              ib('trash','Delete',function(){deleteMenuItem(it.id);},'del'))
           );
         })
-      ),
-      h('div',{className:'addbx'},
-        h('div',{className:'addbx-lbl'},'Add Item to '+selCat),
-        h('div',{className:'row',style:{marginBottom:6}},
-          h('input',{placeholder:'Item name',value:newN,onChange:function(e){setNewN(e.target.value);},onKeyDown:function(e){if(e.key==='Enter')doAddItem();},style:{flex:2}}),
-          h('input',{placeholder:'₹',type:'number',min:0,value:newP,onChange:function(e){setNewP(e.target.value);},onKeyDown:function(e){if(e.key==='Enter')doAddItem();},style:{flex:1,maxWidth:80}})
-        ),
-        h('button',{className:'btn btn-a xs',style:{width:'100%',justifyContent:'center'},onClick:doAddItem},'+ Add Item')
       )
     )
-  );
+  ));
 }
 
 // ── CUSTOMERS TAB (Admin) ──────────────────────────
@@ -2473,57 +2423,32 @@ function CustomersTab(props){
 
   return h('div',null,
     h('div',{className:'metrics'},
-      h('div',{className:'met'},h('div',{className:'ml'},'Unique'),h('div',{className:'mv'},rows.length)),
-      h('div',{className:'met'},h('div',{className:'ml'},'Bills'),h('div',{className:'mv'},rows.reduce(function(s,r){return s+r.settled;},0))),
-      h('div',{className:'met'},h('div',{className:'ml'},'Revenue'),h('div',{className:'mv'},'₹'+totalRev))
+      h('div',null,h('div',{className:'ml'},t('Customers')),h('div',{className:'mv'},rows.length)),
+      h('div',null,h('div',{className:'ml'},t('Bills')),h('div',{className:'mv'},rows.reduce(function(s,r){return s+r.settled;},0))),
+      h('div',null,h('div',{className:'ml'},t('Revenue')),h('div',{className:'mv'},inr(totalRev)))
     ),
     h('div',{className:'card'},
-      h('div',{className:'ttl'},'Customers'),
-      h('div',{className:'muted',style:{fontSize:11,marginBottom:8}},'Grouped by customer name — one row per customer showing their total lifetime business. Unnamed / placeholder orders are grouped into a single walk-in row.'),
-      h('input',{'data-search':'',type:'search',placeholder:'Search by name or phone…',value:q,onChange:function(e){setQ(e.target.value);},style:{marginBottom:8}}),
-      h('div',{className:'row',style:{gap:6,marginBottom:8}},
-        h('span',{className:'muted',style:{fontSize:11,flexShrink:0}},'Sort by'),
-        h('select',{value:sortBy,onChange:function(e){setSortBy(e.target.value);},'aria-label':'Sort customers'},
-          h('option',{value:'recent'},'Most recent visit'),
-          h('option',{value:'rev-desc'},'Revenue — high to low'),
-          h('option',{value:'rev-asc'},'Revenue — low to high')
+      h('div',{className:'hint'},t('One row per name, with everything they have spent. Orders without a name are counted together as walk-ins.')),
+      h('div',{className:'tools by'},
+        h('input',{'data-search':'',type:'search','aria-label':t('Search by name or phone…'),placeholder:t('Search by name or phone…'),value:q,onChange:function(e){setQ(e.target.value);}}),
+        h('select',{className:'sortby',value:sortBy,onChange:function(e){setSortBy(e.target.value);},'aria-label':'Sort customers'},
+          h('option',{value:'recent'},t('Latest visit first')),
+          h('option',{value:'rev-desc'},t('Highest spend first')),
+          h('option',{value:'rev-asc'},t('Lowest spend first'))
         )
       ),
-      filtered.length>PAGE_SIZE&&h('div',{className:'muted',style:{fontSize:11,marginBottom:6}},
-        'Page '+(safePage+1)+' of '+totalPages+' — '+filtered.length+' customers'),
-      filtered.length===0?h('div',{className:'empty'},rows.length===0?'No customers yet.':'No matches.'):
+      filtered.length===0?h('div',{className:'empty'},t(rows.length===0?'Everyone you bill is listed here by name.':'No matches.')):
       pageItems.map(function(r,i){
-        return h('div',{key:safePage*PAGE_SIZE+i,className:'li',style:{flexDirection:'column',alignItems:'stretch',gap:4,paddingBottom:8}},
-          h('div',{className:'row bw'},
-            h('span',{style:{fontWeight:700,fontSize:13}},r.name),
-            h('span',{style:{fontWeight:700,color:'var(--primary)'}},'₹'+r.totalSpent)
-          ),
-          h('div',{className:'row',style:{gap:6,flexWrap:'wrap',fontSize:11,color:'var(--text-2)'}},
-            r.phone&&h('span',null,ic('phone'),' '+r.phone),
-            h('span',null,ic('calendar'),' '+r.visits+' visit'+(r.visits!==1?'s':'')+' ('+r.settled+' settled)'),
-            h('span',null,'Last: '+fmtDT(r.lastVisit))
-          )
+        return h('div',{key:safePage*PAGE_SIZE+i,className:'led cu'},
+          h('div',{className:'led-who',translate:'no'},r.name),
+          h('div',{className:'led-ref'},
+            r.phone&&h('span',null,fmtPhone(r.phone)),
+            h('span',null,r.visits+' visit'+(r.visits!==1?'s':'')+' ('+r.settled+' settled)'),
+            h('span',null,'last '+fmtDT(r.lastVisit))),
+          h('div',{className:'led-amt'},inr(r.totalSpent))
         );
       }),
-      // Pagination controls — mirrors HistoryTab: ← Prev · numbered pages · Next →
-      filtered.length>PAGE_SIZE&&h('div',{className:'row bw',style:{marginTop:10,paddingTop:8,borderTop:'1px solid var(--border)'}},
-        h('button',{className:'btn xs',onClick:function(){setPage(Math.max(0,safePage-1));},disabled:!(safePage>0),style:{flexShrink:0,opacity:safePage>0?1:0.4}},btn('left','Prev')),
-        // Page numbers stay on ONE row; overflow scrolls horizontally instead of wrapping.
-        h('div',{style:{display:'flex',gap:3,flexWrap:'nowrap',justifyContent:'center',overflowX:'auto',minWidth:0,flex:1,scrollbarWidth:'none'}},
-          (function(){
-            var btns=[];
-            var maxBtns=Math.min(7,totalPages);
-            var start=Math.max(0,Math.min(safePage-3,totalPages-maxBtns));
-            for(var p=start;p<start+maxBtns;p++){
-              (function(pp){
-                btns.push(h('button',{key:pp,className:'btn xs'+(pp===safePage?' btn-a':''),style:{minWidth:28,padding:'4px 6px',flexShrink:0},onClick:function(){setPage(pp);}},pp+1));
-              })(p);
-            }
-            return btns;
-          })()
-        ),
-        h('button',{className:'btn xs',onClick:function(){setPage(Math.min(totalPages-1,safePage+1));},disabled:!(safePage<totalPages-1),style:{flexShrink:0,opacity:safePage<totalPages-1?1:0.4}},btnR('Next','right'))
-      )
+      filtered.length>PAGE_SIZE&&h(Pager,{page:safePage,total:totalPages,go:setPage})
     )
   );
 }
@@ -2546,7 +2471,7 @@ function UsersTab(props){
   if(!props.superAdmin||!isAdminEmail(props.currentEmail)){
     return h('div',{className:'card'},
       h('div',{className:'ttl'},'Access Denied'),
-      h('div',{className:'muted',style:{fontSize:12}},'These settings are restricted to the seeded admin(s) listed in GH_ADMINS.')
+      h('div',{className:'muted',style:{fontSize:13}},'These settings are restricted to the seeded admin(s) listed in GH_ADMINS.')
     );
   }
   var users=props.users,currentUid=props.currentUid,addUser=props.addUser;
@@ -2676,7 +2601,7 @@ function UsersTab(props){
         h('div',{className:'stf-head'},
           h('div',null,
             h('div',{className:'ttl',style:{margin:0}},t('Staff')),
-            h('div',{className:'muted',style:{fontSize:12}},users.length+' account'+(users.length!==1?'s':'')+', '+activeCount+' online')),
+            h('div',{className:'muted',style:{fontSize:13}},users.length+' account'+(users.length!==1?'s':'')+', '+activeCount+' online')),
           h('button',{type:'button',className:'btn btn-a stf-add','aria-label':t('Add staff'),title:t('Add staff'),onClick:openAdd},ic('plus'))),
         msg&&!addOpen&&h('div',{className:'msg-ok',style:{margin:'0 16px 12px'},role:'status'},msg),
         users.length===0&&h('div',{className:'empty'},'No accounts yet. Tap + to add one.'),
@@ -2687,7 +2612,7 @@ function UsersTab(props){
             h('button',{type:'button',className:'stf-row','aria-expanded':open,onClick:function(){setOpenId(open?null:u.id);}},
               h('span',{className:'stf-who'},
                 h('span',{className:'stf-name',translate:'no'},u.display_name||u.email,isSelf&&h('span',{className:'stf-you'},' ('+t('you')+')')),
-                h('span',{className:'stf-sub'},t(u.role==='admin'?'Admin':'Staff')+(u.phone?' · '+fmtPhone(u.phone):''))),
+                h('span',{className:'stf-sub'},t(u.role==='admin'?'Admin':'Staff')+(u.phone?', '+fmtPhone(u.phone):''))),
               h('span',{className:'stf-when'+(online&&!off?' on':'')},when),
               h('span',{className:'stf-caret'},ic('caret',16))),
             open&&h('div',{className:'stf-more'},
@@ -2707,8 +2632,8 @@ function UsersTab(props){
       addOpen&&h('div',{className:'ovl',onClick:function(){setAddOpen(false);setMsg('');}},
         h('div',{className:'modal',role:'dialog','aria-modal':'true','aria-label':t('Add staff'),onClick:function(e){e.stopPropagation();}},
           h('div',{className:'mhdr'},
-            h('span',{style:{fontWeight:600,fontSize:15}},t('Add staff')),
-            h('button',{type:'button',className:'btn xs','aria-label':'Close',onClick:function(){setAddOpen(false);setMsg('');}},ic('x'))),
+            h('span',{className:'mhdr-t'},t('Add staff')),
+            ib('x','Close',function(){setAddOpen(false);setMsg('');})),
           h('div',{className:'mbody'},
             [['nm','Name','Full name',newName,setNewName,'text'],['em','Email','staff@hotel.com',newEmail,setNewEmail,'email'],['ph','Mobile number, for sign-in (optional)','98765 43210',newPhone,setNewPhone,'tel'],['pw','Temporary password','At least 6 characters',newPass,setNewPass,'password']].map(function(f){
               return h('div',{key:f[0],className:'fld'},
@@ -2717,88 +2642,87 @@ function UsersTab(props){
             }),
             msg&&h('div',{className:'msg-err',role:'alert'},msg),
             h('button',{className:'btn btn-a',style:{width:'100%',minHeight:46},onClick:doAdd,disabled:busy},busy&&h('span',{className:'spin'}),t('Add staff')),
-            h('div',{className:'muted',style:{fontSize:12,marginTop:10}},'Tell them the password in person. You stay signed in.'))))
+            h('div',{className:'muted',style:{fontSize:13,marginTop:10}},'Tell them the password in person. You stay signed in.'))))
     );
   }
-  return h('div',null,
+  return h('div',null,h('div',{className:'gen'},
     h('div',{className:'card'},
-      h('div',{className:'ttl'},'Session Settings'),
-      h('div',{className:'muted',style:{fontSize:11,marginBottom:8}},'Auto-logout users after this many minutes of inactivity.'),
+      h('div',{className:'ttl'},t('Sign out when idle')),
+      h('div',{className:'hint'},'Everyone is signed out after this many minutes without a tap.'),
       h('div',{className:'row',style:{gap:6}},
-        h('span',{style:{fontSize:12}},'Timeout:'),
-        h('input',{type:'number',min:1,max:480,value:toVal,style:{width:80},
+        h('input',{type:'number',min:1,max:480,value:toVal,'aria-label':'Minutes',style:{width:88},
           onChange:function(e){setToVal(e.target.value);}}),
-        h('span',{style:{fontSize:12}},'minutes'),
-        h('button',{className:'btn btn-a xs',onClick:function(){saveSessionTimeout(toVal);}},'Save')
+        h('span',{style:{fontSize:13}},'minutes'),
+        h('button',{className:'btn',onClick:function(){saveSessionTimeout(toVal);}},'Save')
       ),
-      h('div',{className:'muted',style:{fontSize:10,marginTop:4}},'Currently: '+(sessionTimeout||30)+' min. Applies to all users.')
+      h('div',{className:'hint'},'Now set to '+(sessionTimeout||30)+' minutes.')
     ),
     // UPI QR card — shared by every device; printed in the payment block of every bill
     h('div',{className:'card'},
       h('div',{className:'ttl'},'UPI QR code on bills'),
-      h('div',{className:'muted',style:{fontSize:11,marginBottom:8}},
+      h('div',{className:'hint'},
         upiQrText?'Printed in the payment block of every bill, on every device.'
-          :upiId?'No QR uploaded yet. Until then bills print a QR that pays '+upiId+', with the bill amount filled in.'
-          :'No QR code yet. Bills print without a payment block.'),
+          :upiId?'Bills print a QR that pays '+upiId+', with the bill amount filled in. Upload your own code to replace it.'
+          :'Upload your UPI QR code and it prints on every bill. Until then, bills have no payment block.'),
       qrPreview&&h('div',{style:{display:'flex',alignItems:'center',gap:12,marginBottom:8,flexWrap:'wrap'}},
         h('img',{src:qrPreview.url,alt:'UPI QR code',width:160,height:160,style:{imageRendering:'pixelated',background:'#fff',padding:4,borderRadius:6,border:'1px solid var(--border)'}}),
-        h('div',{style:{fontSize:12}},'Pays to: ',h('b',{translate:'no'},payeeOf(upiQrText)||'(not stated in the code)'))
+        h('div',{style:{fontSize:13}},'Pays to: ',h('b',{translate:'no'},payeeOf(upiQrText)||'(not stated in the code)'))
       ),
       h('div',{className:'row',style:{gap:6,flexWrap:'wrap'}},
-        h('label',{className:'btn btn-a xs',style:{cursor:qrBusy?'wait':'pointer',opacity:qrBusy?0.6:1}},qrBusy?'Reading…':(upiQrText?'Change QR':'Upload QR'),
+        h('label',{className:'btn',style:{cursor:qrBusy?'wait':'pointer',opacity:qrBusy?0.6:1}},qrBusy?'Reading…':(upiQrText?'Change QR':'Upload QR'),
           h('input',{type:'file',accept:'image/*',style:{display:'none'},disabled:qrBusy,onChange:onQrFile})),
-        upiQrText&&h('button',{className:'btn btn-r xs',onClick:function(){
+        upiQrText&&h('button',{className:'btn btn-r',onClick:function(){
           if(!confirm('Remove the UPI QR code from all bills?'))return;
           saveUpiQr('').then(function(){setQrMsg('✓ QR code removed.');}).catch(function(err){setQrMsg('Error: '+err.message);});
         }},'Remove QR')
       ),
-      h('div',{className:'muted',style:{fontSize:10,marginTop:4}},'Shared with every device (web and phones) through the database.'),
-      qrMsg&&h('div',{style:{marginTop:6,fontSize:12,color:qrMsg.indexOf('✓')!==-1?'#166534':(qrMsg==='Reading…'?'var(--text-2)':'#991B1B')}},qrMsg)
+      h('div',{className:'hint'},'Shared with every device (web and phones) through the database.'),
+      qrMsg&&h('div',{style:{marginTop:6,fontSize:13,color:qrMsg.indexOf('✓')!==-1?'var(--green)':(qrMsg==='Reading…'?'var(--text-2)':'var(--red)')}},qrMsg)
     ),
     // Thermal Printer Settings card
     h('div',{className:'card'},
-      h('div',{className:'ttl'},'Thermal Printer (ESC/POS)'),
-      h('div',{className:'muted',style:{fontSize:11,marginBottom:8}},'Configure how the Thermal button delivers bills to the printer. Bluetooth works on Chrome/Edge (Android, Desktop). For iOS/Safari, use the WebSocket relay.'),
+      h('div',{className:'ttl'},'Thermal printer'),
+      h('div',{className:'hint'},'Configure how the Thermal button delivers bills to the printer. Bluetooth works on Chrome/Edge (Android, Desktop). For iOS/Safari, use the WebSocket relay.'),
       h('div',{className:'row',style:{gap:8,marginBottom:6,flexWrap:'wrap'}},
-        h('label',{className:'row',style:{gap:4,cursor:'pointer',fontSize:12}},
-          h('input',{type:'radio',name:'thtr',checked:(thermSettings.transport||'bt')==='bt',style:{width:'auto'},
+        h('label',{className:'row',style:{gap:4,cursor:'pointer',fontSize:13}},
+          h('input',{type:'radio',name:'thtr',checked:(thermSettings.transport||'bt')==='bt',
             onChange:function(){saveThermSettings(Object.assign({},thermSettings,{transport:'bt'}));}}),
           h('span',null,'Bluetooth')),
-        h('label',{className:'row',style:{gap:4,cursor:'pointer',fontSize:12}},
-          h('input',{type:'radio',name:'thtr',checked:thermSettings.transport==='ws',style:{width:'auto'},
+        h('label',{className:'row',style:{gap:4,cursor:'pointer',fontSize:13}},
+          h('input',{type:'radio',name:'thtr',checked:thermSettings.transport==='ws',
             onChange:function(){saveThermSettings(Object.assign({},thermSettings,{transport:'ws'}));}}),
           h('span',null,'WebSocket relay (iOS)'))
       ),
       thermSettings.transport==='ws'&&h('div',{style:{marginBottom:6}},
-        h('div',{className:'muted',style:{fontSize:10,marginBottom:3}},'Relay URL (e.g. ws://192.168.1.10:8088)'),
+        h('div',{className:'hint'},'Relay URL (e.g. ws://192.168.1.10:8088)'),
         h('input',{value:thermSettings.wsUrl||'',placeholder:'ws://lan-ip:8088',
           onChange:function(e){saveThermSettings(Object.assign({},thermSettings,{wsUrl:e.target.value}));}})
       ),
-      h('div',{className:'muted',style:{fontSize:10,whiteSpace:'pre-line'}},
+      h('div',{className:'hint',style:{whiteSpace:'pre-line'}},
         ThermalPrinter.isBTSupported()
-          ? '✓ Web Bluetooth available on this device.\nIf you get "globally disabled" error: open chrome://flags, search "Web Bluetooth", enable it, then relaunch Chrome — OR switch to WebSocket relay.'
-          : '⚠ Web Bluetooth NOT available on this browser (iOS Safari / disabled Chrome).\nUse the WebSocket relay option — runs a tiny helper on any LAN device.'
+          ? 'Web Bluetooth works on this device.\nIf you get "globally disabled" error: open chrome://flags, search "Web Bluetooth", enable it and relaunch Chrome, or switch to the WebSocket relay.'
+          : 'Web Bluetooth does not work in this browser (iOS Safari, or turned off in Chrome).\nUse the WebSocket relay, a tiny helper that runs on any LAN device.'
       )
     ),
     // Backup & Restore card
     h('div',{className:'card'},
-      h('div',{className:'ttl'},'Backup & Restore'),
-      h('div',{className:'muted',style:{fontSize:11,marginBottom:8}},'Manual JSON backup of menu, customers, orders, users, config.'),
+      h('div',{className:'ttl'},'Backup and restore'),
+      h('div',{className:'hint'},'Manual JSON backup of menu, customers, orders, users, config.'),
       h('div',{className:'row',style:{gap:6,flexWrap:'wrap'}},
-        h('button',{className:'btn btn-a xs',onClick:function(){backupDatabase().catch(function(e){setRestoreMsg('Error: '+e.message);});}},btn('download','Download Backup')),
-        h('label',{className:'btn btn-r xs',style:{cursor:'pointer'}},btn('upload','Restore from File'),
+        h('button',{className:'btn',onClick:function(){backupDatabase().catch(function(e){setRestoreMsg('Error: '+e.message);});}},btn('download','Download Backup')),
+        h('label',{className:'btn btn-r',style:{cursor:'pointer'}},btn('upload','Restore from File'),
           h('input',{type:'file',accept:'.json,application/json',style:{display:'none'},onChange:doRestoreFile}))
       ),
-      restoreMsg&&h('div',{style:{marginTop:6,fontSize:11,color:restoreMsg.indexOf('✓')===0?'#166534':(restoreMsg.indexOf('Error')!==-1?'#991B1B':'var(--text-2)'),whiteSpace:'pre-wrap'}},restoreMsg),
-      h('div',{className:'muted',style:{fontSize:10,marginTop:6}},'Restore handles missing categories by auto-creating them. Item references in past orders are snapshots so they survive menu changes.')
+      restoreMsg&&h('div',{style:{marginTop:6,fontSize:13,color:restoreMsg.indexOf('✓')===0?'var(--green)':(restoreMsg.indexOf('Error')!==-1?'var(--red)':'var(--text-2)'),whiteSpace:'pre-wrap'}},restoreMsg),
+      h('div',{className:'hint'},'Restore handles missing categories by auto-creating them. Item references in past orders are snapshots so they survive menu changes.')
     ),
     // Google Drive sync card
     h('div',{className:'card'},
-      h('div',{className:'ttl'},'Google Drive Auto-Backup'),
+      h('div',{className:'ttl'},'Google Drive backup'),
       !Drive.configured()
-        ? h('div',{className:'muted',style:{fontSize:11}},
+        ? h('div',{className:'hint'},
             h('div',{style:{marginBottom:6}},'Not configured. To enable:'),
-            h('ol',{style:{paddingLeft:18,margin:0,fontSize:11}},
+            h('ol',{style:{paddingLeft:18,margin:0,fontSize:13}},
               h('li',null,'Create OAuth Client ID at Google Cloud Console (Web application type)'),
               h('li',null,'Add your app URL (e.g. https://you.github.io/...) to Authorized JavaScript origins'),
               h('li',null,'Enable Google Drive API for the project'),
@@ -2807,44 +2731,44 @@ function UsersTab(props){
           )
         : h('div',null,
             h('div',{className:'row bw',style:{marginBottom:8}},
-              h('span',{style:{fontSize:12,fontWeight:600,color:driveAuth?'#166534':'#991B1B'}},
-                driveAuth?'● Connected':'○ Not connected'),
+              h('span',{style:{fontSize:13,fontWeight:600,color:driveAuth?'var(--green)':'var(--red)'}},
+                driveAuth?'Connected':'Not connected'),
               driveAuth
-                ? h('button',{className:'btn xs',onClick:driveDisconnect},'Disconnect')
-                : h('button',{className:'btn btn-a xs',onClick:driveConnect},'Connect to Drive')
+                ? h('button',{className:'btn',onClick:driveDisconnect},'Disconnect')
+                : h('button',{className:'btn',onClick:driveConnect},'Connect to Drive')
             ),
             driveAuth&&h('div',null,
               h('div',{className:'row',style:{gap:6,marginBottom:8,flexWrap:'wrap'}},
-                h('span',{style:{fontSize:12}},'Auto-backup:'),
-                h('select',{value:driveInterval,onChange:function(e){saveDriveInterval(e.target.value);},style:{padding:'4px 6px',fontSize:12}},
+                h('span',{style:{fontSize:13}},'Auto-backup:'),
+                h('select',{value:driveInterval,onChange:function(e){saveDriveInterval(e.target.value);},'aria-label':'Auto-backup',style:{width:'auto'}},
                   ['off','daily','weekly','monthly'].map(function(o){return h('option',{key:o,value:o},o.charAt(0).toUpperCase()+o.slice(1));})
                 ),
-                h('button',{className:'btn btn-g xs',onClick:driveBackupNow},btn('upload','Backup Now')),
-                h('button',{className:'btn xs',onClick:driveListBackups},btn('folder','List Backups')),
-                h('button',{className:'btn xs btn-r',onClick:driveDeleteAll,title:'Delete every backup from Drive'},btn('trash','Delete All'))
+                h('button',{className:'btn',onClick:driveBackupNow},btn('upload','Backup Now')),
+                h('button',{className:'btn',onClick:driveListBackups},btn('folder','List Backups')),
+                h('button',{className:'btn btn-r',onClick:driveDeleteAll,title:'Delete every backup from Drive'},btn('trash','Delete All'))
               ),
-              driveLast&&h('div',{className:'muted',style:{fontSize:10,marginBottom:6}},'Last auto-backup: '+fmtDT(driveLast)),
+              driveLast&&h('div',{className:'hint'},'Last auto-backup: '+fmtDT(driveLast)),
               driveFiles&&h('div',{style:{maxHeight:200,overflowY:'auto',border:'1px solid var(--border)',borderRadius:6,padding:4}},
                 driveFiles.length===0
-                  ? h('div',{className:'muted',style:{fontSize:11,padding:6}},'No backups in Drive yet.')
+                  ? h('div',{className:'muted',style:{fontSize:13,padding:6}},'No backups in Drive yet.')
                   : driveFiles.map(function(f){
-                      return h('div',{key:f.id,className:'row bw',style:{padding:'5px 6px',fontSize:11,borderBottom:'1px dotted var(--border)'}},
+                      return h('div',{key:f.id,className:'row bw',style:{padding:'5px 6px',fontSize:13,borderBottom:'1px dotted var(--border)'}},
                         h('div',{style:{flex:1,minWidth:0}},
                           h('div',{style:{fontWeight:600,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},f.name),
-                          h('div',{className:'muted',style:{fontSize:10}},fmtDT(f.createdTime)+(f.size?' · '+Math.round(f.size/1024)+' KB':''))
+                          h('div',{className:'hint'},fmtDT(f.createdTime)+(f.size?', '+Math.round(f.size/1024)+' KB':''))
                         ),
                         h('div',{className:'row',style:{gap:4}},
-                          h('button',{className:'btn xs',onClick:function(){driveRestore(f);}},'Restore'),
-                          h('button',{className:'btn xs btn-r',onClick:function(){driveDeleteFile(f);}},'Delete')
+                          h('button',{className:'btn',onClick:function(){driveRestore(f);}},'Restore'),
+                          h('button',{className:'btn btn-r',onClick:function(){driveDeleteFile(f);}},'Delete')
                         )
                       );
                     })
               )
             ),
-            driveMsg&&h('div',{style:{marginTop:6,fontSize:11,color:driveMsg.indexOf('✓')!==-1?'#166534':(driveMsg.indexOf('Error')!==-1?'#991B1B':'var(--text-2)'),whiteSpace:'pre-wrap'}},driveMsg)
+            driveMsg&&h('div',{style:{marginTop:6,fontSize:13,color:driveMsg.indexOf('✓')!==-1?'var(--green)':(driveMsg.indexOf('Error')!==-1?'var(--red)':'var(--text-2)'),whiteSpace:'pre-wrap'}},driveMsg)
           )
     )
-  );
+  ));
 }
 
 // ── MANAGER TAB (admin-only analytics dashboard) ───
@@ -2868,20 +2792,17 @@ function ManagerTab(props){
   var month=settled.filter(function(c){var d=billDate(c);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();});
   var monthRev=month.reduce(function(s,c){return s+finalTotal(c);},0);
 
-  // ── Gauge: today vs your best-ever day ──
+  // ── Today against your best-ever day ──
   var byDay={};settled.forEach(function(c){var k=billDate(c).toDateString();byDay[k]=(byDay[k]||0)+finalTotal(c);});
   var dayVals=Object.keys(byDay).map(function(k){return byDay[k];});
   var bestDay=Math.max.apply(null,[1].concat(dayVals));
   var gaugePct=Math.min(1,bestDay?todayRev/bestDay:0);
-  var R=42,C=2*Math.PI*R,ARC=C*0.75;            // 270° dial, gap at the bottom
-  var off=ARC*(1-gaugePct);
 
   // ── Last 7 days ──
   var days=[];
   for(var i=6;i>=0;i--){var d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);days.push({d:d,key:d.toDateString(),rev:0,bills:0});}
   settled.forEach(function(c){var k=billDate(c).toDateString();var slot=null;for(var j=0;j<days.length;j++)if(days[j].key===k){slot=days[j];break;}if(slot){slot.rev+=finalTotal(c);slot.bills++;}});
   var maxDay=Math.max.apply(null,[1].concat(days.map(function(x){return x.rev;})));
-  var peakIdx=0;days.forEach(function(x,idx){if(x.rev>days[peakIdx].rev)peakIdx=idx;});
   var DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
   // ── Period-filtered breakdowns ──
@@ -2901,7 +2822,7 @@ function ManagerTab(props){
     var m=itemMap[it.name]||(itemMap[it.name]={name:it.name,qty:0,rev:0,cat:it.cat});
     m.qty+=it.qty;m.rev+=it.price*it.qty;
   });});
-  var topItems=Object.keys(itemMap).map(function(k){return itemMap[k];}).sort(function(a,b){return b.qty-a.qty;}).slice(0,6);
+  var topItems=Object.keys(itemMap).map(function(k){return itemMap[k];}).sort(function(a,b){return b.qty-a.qty;}).slice(0,8);
   var maxItemQty=Math.max.apply(null,[1].concat(topItems.map(function(x){return x.qty;})));
 
   // Sales by staff
@@ -2925,104 +2846,65 @@ function ManagerTab(props){
   var perLabel={today:'Today','7d':'Last 7 days','30d':'Last 30 days',all:'All time'}[per];
 
   if(settled.length===0)
-    return h('div',{className:'empty'},'No settled bills yet. Settle some orders and your sales analytics appear here.');
+    return h('div',{className:'empty card'},t('Settle your first bill and the day\'s sales show up here.'));
+
+  var isBest=todayRev>0&&gaugePct>=1;
+  function panel(title,note,body){
+    return h('div',{className:'panel'},h('div',{className:'panel-h'},h('span',null,t(title)),h('span',{className:'muted'},note)),
+      body||h('div',{className:'empty'},t('No sales in this period.')));
+  }
+  function ranked(list,row){return list.length?h('div',{className:'rank'},list.map(row)):null;}
+  function rankRow(key,name,share,value){
+    return h('div',{key:key,className:'rank-row'},
+      h('div',{className:'rank-l'},h('div',{className:'rank-name',translate:'no'},name),h('div',{className:'rank-val'},value)),
+      h('div',{className:'rank-bar'},h('i',{style:{width:(share*100)+'%'}})));
+  }
 
   return h('div',{className:'dash'},
-    // ── Hero gauge ──
-    h('div',{className:'gauge-card'},
-      h('div',{className:'gauge-wrap'},
-        h('svg',{className:'gauge-svg',viewBox:'0 0 100 100'},
-          h('defs',null,h('linearGradient',{id:'gaugeGrad',x1:'0',y1:'0',x2:'1',y2:'1'},
-            h('stop',{offset:'0%',style:{stopColor:'var(--primary)'}}),
-            h('stop',{offset:'100%',style:{stopColor:'var(--primary-700)'}}))),
-          h('circle',{className:'gauge-arc-bg',cx:50,cy:50,r:R,strokeWidth:9,strokeDasharray:ARC+' '+C}),
-          h('circle',{className:'gauge-arc-fg',cx:50,cy:50,r:R,strokeWidth:9,strokeDasharray:ARC+' '+C,strokeDashoffset:off})
-        ),
-        h('div',{className:'gauge-center'},
-          h('div',{className:'gauge-cap'},"Today's Sales"),
-          h('div',{className:'gauge-val'},inr(todayRev)),
-          h('div',{className:'gauge-sub'},today.length+' bill'+(today.length===1?'':'s')+' · '+Math.round(gaugePct*100)+'% of best day')
-        )
-      )
+    // ── Today, and how it compares ──
+    h('div',{className:'panel day'},
+      h('div',{className:'ttl',style:{margin:0}},t("Today's Sales")),
+      h('div',{className:'day-v'},inr(todayRev)),
+      h('div',{className:'day-s'},plural(today.length,'bill','bills')+(today.length?', '+t('average')+' '+inr(todayAvg):'')),
+      h('div',{className:'day-best'},
+        h('p',null,h('span',null,isBest?t('Best day so far'):Math.round(gaugePct*100)+'% '+t('of best day')),!isBest&&h('span',null,t('Best day')+' '+inr(bestDay))),
+        h('div',{className:'track'},h('i',{style:{width:(gaugePct*100)+'%'}}))),
+      h('dl',{className:'day-more'},
+        h('div',null,h('dt',null,t('This Month')),h('dd',null,inr(monthRev),h('small',null,plural(month.length,'bill','bills')))),
+        h('div',null,h('dt',null,t('All time')),h('dd',null,inr(settled.reduce(function(s,c){return s+finalTotal(c);},0)),h('small',null,plural(settled.length,'bill','bills')))))
     ),
-    // ── KPI cards ──
-    h('div',{className:'kpis'},
-      h('div',{className:'kpi'},h('div',{className:'kpi-l'},ic('trending'),' This Month'),h('div',{className:'kpi-v'},inr(monthRev)),h('div',{className:'kpi-sub'},month.length+' bills')),
-      h('div',{className:'kpi'},h('div',{className:'kpi-l'},ic('receipt'),' Avg Bill (today)'),h('div',{className:'kpi-v'},inr(todayAvg))),
-      h('div',{className:'kpi'},h('div',{className:'kpi-l'},ic('trophy'),' Best Day'),h('div',{className:'kpi-v'},inr(bestDay))),
-      h('div',{className:'kpi'},h('div',{className:'kpi-l'},'∑ All-time'),h('div',{className:'kpi-v'},inr(settled.reduce(function(s,c){return s+finalTotal(c);},0))),h('div',{className:'kpi-sub'},settled.length+' bills'))
-    ),
-    // ── 7-day bar chart ──
-    h('div',{className:'panel'},
-      h('div',{className:'panel-h'},h('span',null,'Revenue · last 7 days'),h('span',{className:'muted'},inr(days.reduce(function(s,x){return s+x.rev;},0)))),
+    // ── 7-day bar chart: today is the bar being watched ──
+    h('div',{className:'panel week'},
+      h('div',{className:'panel-h'},h('span',null,t('Last 7 days')),h('span',{className:'muted'},inr(days.reduce(function(s,x){return s+x.rev;},0)))),
       h('div',{className:'bars'},days.map(function(x,idx){
-        return h('div',{key:x.key,className:'bar-col'+(idx===peakIdx&&x.rev>0?' peak':'')},
-          h('div',{className:'bar-v'},x.rev?('₹'+(x.rev>=1000?(Math.round(x.rev/100)/10)+'k':Math.round(x.rev))):''),
-          h('div',{className:'bar-track'},h('div',{className:'bar-fill',style:{height:(x.rev/maxDay*100)+'%'}})),
-          h('div',{className:'bar-x'},DOW[x.d.getDay()])
+        return h('div',{key:x.key,className:'bar-col'+(idx===6?' now':''),title:plural(x.bills,'bill','bills')},
+          h('div',{className:'bar-track'},
+            h('div',{className:'bar-v'},x.rev?('₹'+(x.rev>=1000?(Math.round(x.rev/100)/10)+'k':Math.round(x.rev))):'0'),
+            h('div',{className:'bar-fill',style:{height:(x.rev/maxDay*84)+'%'}})),
+          h('div',{className:'bar-x'},t(idx===6?'Today':DOW[x.d.getDay()]))
         );
       }))
     ),
     // ── Period selector (drives the breakdown panels below) ──
-    h('div',{className:'cats',style:{marginBottom:0,marginTop:2}},
+    h('div',{className:'seg'},
       [['today','Today'],['7d','7 days'],['30d','30 days'],['all','All time']].map(function(p){
-        return h('button',{key:p[0],className:per===p[0]?'on':'',onClick:function(){setPer(p[0]);}},p[1]);
+        return h('button',{key:p[0],type:'button',className:'seg-b'+(per===p[0]?' on':''),'aria-pressed':per===p[0],onClick:function(){setPer(p[0]);}},t(p[1]));
       })
     ),
-    // ── Top items ──
-    h('div',{className:'panel'},
-      h('div',{className:'panel-h'},h('span',null,'Top items'),h('span',{className:'muted'},perLabel)),
-      topItems.length?h('div',{className:'rank'},topItems.map(function(it,idx){
-        return h('div',{key:it.name,className:'rank-row'},
-          h('div',{className:'rank-rank'},idx+1),
-          h('div',{className:'rank-main'},
-            h('div',{className:'rank-name'},it.name),
-            h('div',{className:'rank-bar'},h('div',{className:'rank-bar-fill',style:{width:(it.qty/maxItemQty*100)+'%'}}))
-          ),
-          h('div',{className:'rank-val'},it.qty,h('small',null,' sold'))
-        );
-      })):h('div',{className:'empty'},'No sales in this period.')
-    ),
-    // ── Sales by staff ──
-    h('div',{className:'panel'},
-      h('div',{className:'panel-h'},h('span',null,'Sales by staff'),h('span',{className:'muted'},inr(perRev))),
-      topStaff.length?h('div',{className:'rank'},topStaff.map(function(st,idx){
-        return h('div',{key:st.email,className:'rank-row'},
-          h('div',{className:'rank-rank'},idx+1),
-          h('div',{className:'rank-main'},
-            h('div',{className:'rank-name'},staffName(st.email),h('span',{className:'muted',style:{fontWeight:600}},'· '+st.bills)),
-            h('div',{className:'rank-bar'},h('div',{className:'rank-bar-fill',style:{width:(st.rev/maxStaffRev*100)+'%'}}))
-          ),
-          h('div',{className:'rank-val'},inr(st.rev))
-        );
-      })):h('div',{className:'empty'},'No sales in this period.')
-    ),
-    // ── Sales by category ──
-    h('div',{className:'panel'},
-      h('div',{className:'panel-h'},h('span',null,'Sales by category'),h('span',{className:'muted'},perLabel)),
-      topCats.length?h('div',{className:'rank'},topCats.map(function(ct,idx){
-        return h('div',{key:ct.cat,className:'rank-row'},
-          h('div',{className:'rank-main'},
-            h('div',{className:'rank-name',style:{display:'flex',alignItems:'center',gap:7},translate:'no'},catIcon(ct.cat,16),ct.cat),
-            h('div',{className:'rank-bar'},h('div',{className:'rank-bar-fill',style:{width:(ct.rev/maxCatRev*100)+'%'}}))
-          ),
-          h('div',{className:'rank-val'},inr(ct.rev))
-        );
-      })):h('div',{className:'empty'},'No sales in this period.')
-    ),
-    // ── Busiest hours ──
-    h('div',{className:'panel'},
-      h('div',{className:'panel-h'},h('span',null,'Busiest hours'),h('span',{className:'muted'},'by bills · '+perLabel)),
-      h('div',{className:'heat'},hours.map(function(v,hr){
-        var op=v?(0.18+0.82*(v/maxHour)):0.12;
-        return h('div',{key:hr,className:'heat-cell',title:hr+':00 — '+v+' bills',
-          style:{background:'rgba(var(--primary-rgb),'+op.toFixed(2)+')'}});
+    panel('Top items',t(perLabel),ranked(topItems,function(it){
+      return rankRow(it.name,it.name,it.qty/maxItemQty,it.qty+' '+t('sold'));
+    })),
+    panel('Sales by category',t(perLabel),ranked(topCats,function(ct){
+      return rankRow(ct.cat,h(React.Fragment,null,h(Chip,{cat:ct.cat}),ct.cat),ct.rev/maxCatRev,inr(ct.rev));
+    })),
+    panel('Sales by staff',inr(perRev),ranked(topStaff,function(st){
+      return rankRow(st.email,h(React.Fragment,null,staffName(st.email),h('small',null,plural(st.bills,'bill','bills'))),st.rev/maxStaffRev,inr(st.rev));
+    })),
+    panel('Busiest hours',t(perLabel),pbills.length>0&&h('div',null,
+      h('div',{className:'hrs'},hours.map(function(v,hr){
+        return h('i',{key:hr,className:v===maxHour?'top':'',title:hr+':00, '+plural(v,'bill','bills'),style:{height:(v/maxHour*100)+'%'}});
       })),
-      h('div',{className:'row bw',style:{marginTop:2}},['12a','6a','12p','6p','11p'].map(function(l,idx){
-        return h('div',{key:idx,className:'heat-x',style:{flex:'none'}},l);
-      }))
-    ),
-    h('div',{style:{height:4}})
+      h('div',{className:'hrs-x'},['12 am','6 am','12 pm','6 pm'].map(function(l){return h('span',{key:l},l);}))))
   );
 }
 
@@ -3256,62 +3138,54 @@ function BillModal(props){
   }
   return h('div',{className:'ovl',onClick:onClose},
     h('div',{className:'modal',onClick:function(e){e.stopPropagation();}},
-      h('div',{className:'mhdr'},h('span',{style:{fontWeight:700,fontSize:13}},'Bill — '+cust.name),h('div',{className:'row',style:{gap:5,flexWrap:'wrap'}},
-        h('button',{className:'btn xs',onClick:saveJPEG},btn('image','JPEG')),
-        h('button',{className:'btn xs',style:{background:'#B91C1C',color:'#fff',borderColor:'#B91C1C'},onClick:savePDF},btn('file','PDF')),
-        h('button',{className:'btn xs',style:{background:'#0F766E',color:'#fff',borderColor:'#0F766E'},onClick:thermalPrint},btn('receipt','Thermal')),
-        h('button',{className:'btn xs',style:{background:'#25D366',color:'#fff',borderColor:'#25D366'},onClick:sendWhatsApp},btn('message','WhatsApp')),
-        h('button',{className:'btn xs',style:{background:'#2563eb',color:'#fff',borderColor:'#2563eb'},onClick:sendSMS},btn('smartphone','SMS')),
-        h('button',{className:'btn xs',onClick:onClose},ic('x'))
-      )),
+      h('div',{className:'mhdr'},h('span',{className:'mhdr-t',translate:'no'},tr('Bill')+': '+cust.name),ib('x','Close',onClose)),
+      h('div',{className:'share'},
+        h('button',{type:'button',onClick:thermalPrint},btn('receipt','Thermal')),
+        h('button',{type:'button',onClick:sendWhatsApp},btn('message','WhatsApp')),
+        h('button',{type:'button',onClick:sendSMS},btn('smartphone','SMS')),
+        h('button',{type:'button',onClick:savePDF},btn('file','PDF')),
+        h('button',{type:'button',onClick:saveJPEG},btn('image','JPEG'))
+      ),
       h('div',{className:'mbody'},
         // Editable customer details at checkout
-        // Uniform theme: same panel treatment as the Order Details section (.cur-order)
-        // instead of a one-off cream slab that clashed in dark mode.
-        h('div',{className:'cur-order',style:{marginBottom:10}},
-          h('div',{style:{fontSize:11,fontWeight:700,color:'var(--primary)',marginBottom:5}},'Customer Details (editable)'),
-          h('div',{style:{marginBottom:5}},
-            h('div',{className:'muted',style:{fontSize:10,marginBottom:2}},'Name'),
-            h('input',{value:editName,onChange:function(e){setEditName(e.target.value);setEdited(true);},placeholder:'Customer name'})
-          ),
-          h('div',{style:{marginBottom:edited?6:0}},
-            h('div',{className:'muted',style:{fontSize:10,marginBottom:2}},'Phone (10 digits)'),
-            h('input',{value:editPhone,onChange:function(e){setEditPhone(e.target.value);setEdited(true);},placeholder:'Optional',type:'tel'})
-          ),
-          edited&&h('button',{className:'btn btn-a xs',style:{width:'100%',justifyContent:'center'},onClick:saveEdits},btn('save','Save Changes'))
+        h('div',{className:'op-adj',style:{margin:'0 0 16px'}},
+          h('label',null,h('span',{className:'lbl'},tr('Name')),
+            h('input',{value:editName,onChange:function(e){setEditName(e.target.value);setEdited(true);},placeholder:'Customer name'})),
+          h('label',null,h('span',{className:'lbl'},tr('Phone')),
+            h('input',{value:editPhone,onChange:function(e){setEditPhone(e.target.value);setEdited(true);},placeholder:'10 digits',type:'tel'})),
+          edited&&h('button',{className:'btn btn-a',style:{gridColumn:'1/-1'},onClick:saveEdits},btn('save','Save Changes'))
         ),
-        // Deliberate "paper card" in both themes: horizontal padding + border so the
-        // white receipt no longer sits flush/cropped against a dark modal background.
-        h('div',{ref:billRef,className:'receipt',translate:'no',style:{background:'#fff',padding:'12px 14px',borderRadius:10,border:'1px solid var(--border)'}},
-        h('div',{style:{textAlign:'center',marginBottom:12}},h('div',{style:{fontSize:18,fontWeight:700,letterSpacing:3}},'GAVTHAN'),h('div',{style:{fontSize:11,color:'var(--text-2)'}},'Receipt / Bill')),
-        h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:12,marginBottom:2}},h('b',null,cust.name),h('span',null,dateOf(billDateTime(cust)||cust.date))),
-        h('div',{style:{fontSize:12,marginBottom:2}},'Room/Table: ',h('b',null,cust.room)),
-        cust.phone&&h('div',{style:{fontSize:12,marginBottom:4}},'Ph: ',h('b',null,maskPhone(cust.phone))),
+        // White paper in both themes: it has to look like the printed bill.
+        h('div',{className:'slip'},h('div',{ref:billRef,className:'receipt cur-order',translate:'no'},
+        h('div',{style:{textAlign:'center',marginBottom:12}},h('div',{style:{fontSize:18,fontWeight:600,letterSpacing:3}},'GAVTHAN'),h('div',{style:{fontSize:13,color:'var(--text-2)'}},'Receipt / Bill')),
+        h('div',{style:{display:'flex',justifyContent:'space-between',fontSize:13,marginBottom:2}},h('b',null,cust.name),h('span',null,dateOf(billDateTime(cust)||cust.date))),
+        h('div',{style:{fontSize:13,marginBottom:2}},'Room/Table: ',h('b',null,cust.room)),
+        cust.phone&&h('div',{style:{fontSize:13,marginBottom:4}},'Ph: ',h('b',null,maskPhone(cust.phone))),
         h('div',{className:'hr'}),
-        h('table',{style:{width:'100%',fontSize:12,borderCollapse:'collapse'}},
-          h('thead',null,h('tr',null,['Item','Qty','Rate','Amt'].map(function(hd,i){return h('th',{key:hd,style:{textAlign:i===0?'left':'right',padding:'3px 0',borderBottom:'1px solid var(--border)',fontWeight:700}},hd);}))),
-          h('tbody',null,cust.items.map(function(it){return h('tr',{key:it.id},h('td',{style:{padding:'4px 0'}},it.name),h('td',{style:{textAlign:'right',padding:'4px 0'}},it.qty),h('td',{style:{textAlign:'right',padding:'4px 0'}},'₹'+it.price),h('td',{style:{textAlign:'right',padding:'4px 0',fontWeight:700}},'₹'+(it.price*it.qty)));}))
+        h('table',{style:{width:'100%',fontSize:13,borderCollapse:'collapse'}},
+          h('thead',null,h('tr',null,['Item','Qty','Rate','Amt'].map(function(hd,i){return h('th',{key:hd,style:{textAlign:i===0?'left':'right',padding:'3px 0',borderBottom:'1px solid var(--border)',fontWeight:600}},hd);}))),
+          h('tbody',null,cust.items.map(function(it){return h('tr',{key:it.id},h('td',{style:{padding:'4px 0'}},it.name),h('td',{style:{textAlign:'right',padding:'4px 0'}},it.qty),h('td',{style:{textAlign:'right',padding:'4px 0'}},'₹'+it.price),h('td',{style:{textAlign:'right',padding:'4px 0',fontWeight:600}},'₹'+(it.price*it.qty)));}))
         ),
         h('div',{className:'hr'}),
         (function(){
           var dA=discountAmt(cust),aA=adjustAmt(cust);
           if(!(dA>0||cust.adjustment_on&&aA!==0)) return null;
-          var rowsB=[h('div',{key:'s',style:{display:'flex',justifyContent:'space-between',fontSize:12,marginBottom:2}},
+          var rowsB=[h('div',{key:'s',style:{display:'flex',justifyContent:'space-between',fontSize:13,marginBottom:2}},
             h('span',{style:{color:'var(--text-2)'}},'Subtotal'),h('span',null,'₹'+rawTotal(cust)))];
-          if(dA>0) rowsB.push(h('div',{key:'d',style:{display:'flex',justifyContent:'space-between',fontSize:12,marginBottom:2,color:'#166534'}},
+          if(dA>0) rowsB.push(h('div',{key:'d',style:{display:'flex',justifyContent:'space-between',fontSize:13,marginBottom:2,color:'var(--green)'}},
             h('span',null,'Discount ('+cust.discount_pct+'%)'),h('span',null,'-₹'+dA)));
-          if(cust.adjustment_on&&aA!==0) rowsB.push(h('div',{key:'a',style:{display:'flex',justifyContent:'space-between',fontSize:12,marginBottom:2,color:aA<0?'#166534':'#991B1B'}},
+          if(cust.adjustment_on&&aA!==0) rowsB.push(h('div',{key:'a',style:{display:'flex',justifyContent:'space-between',fontSize:13,marginBottom:2,color:aA<0?'var(--green)':'var(--red)'}},
             h('span',null,'Adjustment'),h('span',null,(aA>0?'+':'')+'₹'+aA)));
-          if((cust.discount_on||cust.adjustment_on)&&cust.reason) rowsB.push(h('div',{key:'r',style:{fontSize:11,color:'var(--text-2)',fontStyle:'italic',marginBottom:2}},'Reason: '+cust.reason));
+          if((cust.discount_on||cust.adjustment_on)&&cust.reason) rowsB.push(h('div',{key:'r',style:{fontSize:13,color:'var(--text-2)',fontStyle:'italic',marginBottom:2}},'Reason: '+cust.reason));
           return h('div',{style:{marginBottom:6}},rowsB);
         })(),
-        h('div',{style:{display:'flex',justifyContent:'space-between',fontWeight:700,fontSize:16}},h('span',null,'Total'),h('span',{style:{color:'var(--primary)'}},'₹'+t)),
-        h('div',{style:{textAlign:'center',fontSize:11,color:'var(--text-2)',marginTop:12}},'Thank you for visiting Gavthan!')
-        ),
+        h('div',{style:{display:'flex',justifyContent:'space-between',fontWeight:600,fontSize:16}},h('span',null,'Total'),h('span',{style:{color:'var(--primary-ink)'}},'₹'+t)),
+        h('div',{style:{textAlign:'center',fontSize:13,color:'var(--text-2)',marginTop:12}},'Thank you for visiting Gavthan!')
+        )),
         // Bottom actions — same Cancel/Print pattern as the KOT modal.
-        h('div',{className:'row',style:{gap:6,marginTop:12}},
-          h('button',{className:'btn',style:{flex:1,justifyContent:'center'},onClick:onClose},'Cancel'),
-          h('button',{className:'btn btn-a',style:{flex:1,justifyContent:'center'},onClick:printBill},btn('printer','Print'))
+        h('div',{className:'two'},
+          h('button',{className:'btn',onClick:onClose},tr('Cancel')),
+          h('button',{className:'btn btn-a',onClick:printBill},btn('printer','Print'))
         )
       )
     )
@@ -3339,11 +3213,11 @@ function ResetPasswordScreen(props){
   return h('div',{className:'login-wrap'},
     h('div',{className:'login-box'},
       h('div',{className:'login-logo'},h('em',null,'Gavthan')),
-      h('div',{className:'login-sub'},'Set New Password'),
+      h('div',{className:'login-sub'},'Set a new password'),
       ok
         ? h('div',null,
-            h('div',{className:'msg-ok',style:{lineHeight:1.7}},'✓ Password updated successfully! Please login with your new password.'),
-            h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center',marginTop:8},onClick:props.onDone},'Go to Login')
+            h('div',{className:'msg-ok',style:{lineHeight:1.7}},'Password updated. Sign in with the new one.'),
+            h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center',marginTop:8},onClick:props.onDone},'Back to sign in')
           )
         : h('div',null,
             err&&h('div',{className:'msg-err'},err),
@@ -3374,9 +3248,9 @@ var ErrorBoundaryClass=(function(){
       return h('div',{className:'login-wrap'},
         h('div',{className:'login-box',style:{maxWidth:420,textAlign:'center'}},
           h('div',{className:'login-logo'},h('em',null,'Gavthan')),
-          h('div',{style:{fontSize:14,fontWeight:700,margin:'10px 0 6px'}},'Something went wrong'),
-          h('div',{className:'muted',style:{fontSize:12,marginBottom:14}},'The screen hit an unexpected error. Your saved orders are safe — reload to continue.'),
-          h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center'},onClick:function(){window.location.reload();}},'↻ Reload app')
+          h('div',{className:'ttl',style:{marginTop:16}},'This screen stopped working'),
+          h('div',{className:'hint'},'Saved orders are safe. Reload to carry on.'),
+          h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center'},onClick:function(){window.location.reload();}},'Reload')
         )
       );
     }

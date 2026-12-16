@@ -14,7 +14,7 @@ import jsQR from 'jsqr';
 /** Modules of white around the code (QR standard: 4). */
 export const QUIET = 4;
 
-/** Only a UPI payment link is ever stored, shown or printed. Anything else → ''. */
+/** Only a UPI payment link is ever stored, shown or printed. Anything else becomes ''. */
 export function validUpiQr(v) {
   var t = String(v == null ? '' : v).trim();
   if (t.length < 12 || t.length > 1500) return '';
