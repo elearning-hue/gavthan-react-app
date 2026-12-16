@@ -223,9 +223,11 @@ ThemeSwitch.spec = {
   states: ['light', 'dark'],
   css: '.ca.a{background:radial-gradient(circle at 34% 40%,rgba(255,214,128,.9),transparent 26%),radial-gradient(ellipse 60% 30% at 58% 64%,rgba(255,150,54,.6),transparent 70%),'
     + 'radial-gradient(ellipse 40% 18% at 46% 30%,rgba(255,244,210,.7),transparent 70%),linear-gradient(115deg,#4a2508,#a8561a 55%,#e3a03c)}'
+    // avoid-ai-design-ignore: C1 — the night half of the requested day/night switch
     + '.ca.b{background:radial-gradient(circle at 66% 38%,rgba(110,150,255,.75),transparent 28%),radial-gradient(ellipse 60% 30% at 40% 66%,rgba(40,72,210,.7),transparent 70%),'
     + 'radial-gradient(circle at 30% 30%,rgba(200,220,255,.5) 0 1px,transparent 2px),radial-gradient(circle at 78% 72%,rgba(200,220,255,.45) 0 1px,transparent 2px),linear-gradient(135deg,#050a2a,#12267a 60%,#2a4bd0)}'
     + '.ta{background:radial-gradient(circle at 36% 28%,#fff 0%,#fff6e2 32%,#ffd98f 78%,#f0b44a 100%)}'
+    // avoid-ai-design-ignore: C1
     + '.tb{background:radial-gradient(circle at 36% 28%,#e9efff 0%,#9fb4ff 30%,#3f5be0 78%,#22349c 100%)}'
     + '@keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}'
     + '.star{animation:tw 2.6s ease-in-out infinite}.star:nth-child(2){animation-delay:.9s}.star:nth-child(3){animation-delay:1.7s}'
@@ -257,6 +259,7 @@ ThemeSwitch.spec = {
 class LangSwitch extends OpticalSwitch {}
 LangSwitch.spec = {
   states: ['en', 'mr'],
+  // avoid-ai-design-ignore: K3 — plain liquid glass was asked for
   css: '.cap{background:var(--lg-fill,rgba(255,255,255,.28));-webkit-backdrop-filter:blur(12px) saturate(1.8);backdrop-filter:blur(12px) saturate(1.8);'
     + 'box-shadow:inset 0 1px 0 var(--lg-rim,rgba(255,255,255,.85)),inset 0 -1px 0 rgba(0,0,0,.06),inset 0 0 0 1px var(--lg-edge,rgba(0,0,0,.08)),0 1px 2px rgba(0,0,0,.06),0 4px 12px rgba(0,0,0,.06)}'
     + '.ca{display:none}'
@@ -334,7 +337,7 @@ var PIPETTE_CSS = ':host{display:block;position:relative;height:' + PP.h + 'px;-
   + '.info{position:absolute;left:0;right:0;top:' + PP.barTop + 'px;height:' + PP.barH + 'px;display:flex;align-items:center;gap:10px;'
   + 'padding:0 ' + PP.info + 'px;pointer-events:none;color:#f1f1f4;font:500 13px/1 var(--font-ui,system-ui,sans-serif)}'
   + '.dot{width:14px;height:14px;border-radius:7px;flex-shrink:0;box-shadow:0 0 0 2px rgba(255,255,255,.2),inset 0 1px 1px rgba(255,255,255,.45)}'
-  + '.hex{font-family:var(--font-mono,ui-monospace,monospace);font-size:13px;letter-spacing:.02em;color:rgba(241,241,244,.82);font-variant-numeric:tabular-nums}'
+  + '.hex{font-family:var(--font-ui,system-ui,sans-serif);font-size:13px;font-variant-numeric:tabular-nums;color:rgba(241,241,244,.82);font-variant-numeric:tabular-nums}'
   + '.lab{margin-left:auto;font-weight:600}'
   + '.drops{position:absolute;inset:0}'
   + 'button{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border:none;border-radius:20px;background:transparent;cursor:pointer;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}'
