@@ -4,9 +4,9 @@
 // This file preserves the original, battle-tested runtime logic verbatim. The
 // only changes from the monolith are:
 //   * ES module imports replace CDN <script> globals
-//   * Globals the original code expects (React, ReactDOM, supabase, Sortable,
-//     html2canvas, XLSX, ESCPOS, ThermalPrinter) are bound below so the body
-//     needs no edits
+//   * Globals the original code expects (React, supabase, ESCPOS, ThermalPrinter)
+//     are bound below
+//   * Excel, PDF, picture and drag libraries load when first used (see `lib`)
 //   * The ReactDOM.render(...) call moved to main.js; Root is exported instead
 //   * Config still reads window.GH_CONFIG / window.GH_ADMINS, which main.js
 //     populates from Vite env vars (see .env / .env.example)
@@ -17,10 +17,9 @@
 import './config-init.js'; // MUST be first: populates window.GH_CONFIG before app code reads it
 import React from 'react';
 import { createClient } from '@supabase/supabase-js';
-import Sortable from 'sortablejs';
-import html2canvas from 'html2canvas';
-import { jsPDF } from 'jspdf';
-import * as XLSX from 'xlsx';
+import { rawTotal, discountAmt, adjustAmt, finalTotal, itemTimes, removalOf, stamp, kotNew, kotStarted, kotSent } from './orders.js';
+import { createStore, forgetOrders } from './store.js';
+import { ask, askFor, say, oops, setTranslate, openModal } from './dialogs.js';
 import { ESCPOS, ThermalPrinter } from './thermal-print.js';
 import { createLiquidBar } from './liquid-bar.js';
 import { PIGMENTS } from './optical.js'; // also registers <theme-switch> and <color-pipette>
@@ -31,7 +30,15 @@ import { validUpiQr, payeeOf, upiLinkFor, qrModules, qrPngDataUrl, readQrFromFil
 if (typeof window !== 'undefined') {
   window.supabase = window.supabase || { createClient };
 }
-// These are referenced bare (e.g. `Sortable.create`, `XLSX.utils`, `typeof html2canvas`).
+// Big libraries few people need on a given day. They load on first use, so sign-in and
+// the order screen do not wait for them.
+var lib={
+  xlsx:function(){return import('xlsx');},
+  html2canvas:function(){return import('html2canvas').then(function(m){return m.default;});},
+  jsPDF:function(){return import('jspdf').then(function(m){return m.jsPDF;});},
+  sortable:function(){return import('sortablejs').then(function(m){return m.default;});}
+};
+function libFail(e){console.error('[lib]',e);oops('Could not load this part of the app. Check the connection, reload and try again.');}
 /* eslint-disable no-unused-vars */
 
 
@@ -42,7 +49,6 @@ var SUPABASE_URL    = (window.GH_CONFIG||{}).supabaseUrl  || '';
 var SUPABASE_KEY    = (window.GH_CONFIG||{}).supabaseKey  || '';
 var UPI_ID          = (window.GH_CONFIG||{}).upiId        || '';
 var HOTEL_NAME      = (window.GH_CONFIG||{}).hotelName    || 'Gavthan';
-var PARTNER_DISCOUNT= Number((window.GH_CONFIG||{}).partnerDiscount)||0;
 var GOOGLE_CLIENT_ID= (window.GH_CONFIG||{}).googleClientId  || '';
 var ADMIN_EMAILS    = ((window.GH_ADMINS)||[]).map(function(e){return e.toLowerCase();});
 
@@ -353,6 +359,23 @@ try{
 }catch(e){}
 applyTheme(_theme0); // run at import time before first paint
 
+// A window over the page. <dialog> keeps focus inside, makes the page behind inert, closes
+// on Escape, and hands focus back when it goes.
+function Modal(props){
+  var ref=React.useRef(null),close=React.useRef(null);
+  close.current=props.onClose;
+  React.useLayoutEffect(function(){
+    var from=document.activeElement;
+    openModal(ref.current);
+    return function(){if(from&&from.isConnected)from.focus({preventScroll:true});};
+  },[]);
+  return h('dialog',{ref:ref,className:'ovl','aria-label':props.label,
+      onCancel:function(e){if(e.target!==ref.current)return;e.preventDefault();close.current();},
+      onClose:function(e){if(e.target===ref.current)close.current();},
+      onMouseDown:function(e){if(e.target===ref.current)close.current();}},
+    h('div',{className:'modal'+(props.className?' '+props.className:''),style:props.style},props.children));
+}
+
 // Appearance — optical theme switch and colour pipette, over a live preview.
 function AppearanceModal(props){
   var _t=useState(getTheme());var theme=_t[0];var setTheme=_t[1];
@@ -366,8 +389,7 @@ function AppearanceModal(props){
     p.names=PIGMENTS.map(function(g){return t(g.n);});
     return function(){s.removeEventListener('change',onTheme);p.removeEventListener('change',onColour);};
   },[]);
-  return h('div',{className:'ovl',onClick:props.onClose},
-    h('div',{className:'modal appear-modal',onClick:function(e){e.stopPropagation();}},
+  return h(Modal,{onClose:props.onClose,label:t('Appearance'),className:'appear-modal'},
       h('div',{className:'mhdr'},
         h('span',{className:'mhdr-t'},t('Appearance')),
         h('button',{className:'ib',onClick:props.onClose,'aria-label':t('Close')},ic('x'))),
@@ -389,7 +411,6 @@ function AppearanceModal(props){
         h('div',{className:'lbl',style:{margin:0}},t('Colour')),
         h('color-pipette',{ref:pp,value:accent})
       )
-    )
   );
 }
 
@@ -448,10 +469,205 @@ var MR={
   'Sales by staff':'कर्मचाऱ्यांनुसार विक्री','Sales by category':'श्रेणीनुसार विक्री','Busiest hours':'गर्दीचे तास','sold':'विकले',
   'Out of stock':'संपले','Back in stock':'पुन्हा उपलब्ध','Categories':'श्रेणी','Add':'जोडा','Remove one':'एक कमी करा','Add one':'एक वाढवा',
   'Staff sign in for billing':'बिलिंगसाठी कर्मचारी साइन इन','Reload':'रीलोड करा',
-  'Loading…':'लोड होत आहे…','Search':'शोधा','Name':'नाव','Room':'रूम','Phone':'फोन','Today':'आज','Yesterday':'काल'
+  'Loading…':'लोड होत आहे…','Search':'शोधा','Name':'नाव','Room':'रूम','Phone':'फोन','Today':'आज','Yesterday':'काल',
+  // Messages, questions, connection, Settings > General
+  'Could not load this part of the app. Check the connection, reload and try again.':'अ‍ॅपचा हा भाग उघडता आला नाही. कनेक्शन तपासा, पान पुन्हा उघडा आणि परत प्रयत्न करा.',
+  'Popup blocked. The receipt was downloaded instead: open it and print from your browser.':'पॉपअप बंद आहे. पावती डाउनलोड झाली आहे; ती उघडून ब्राउझरमधून प्रिंट करा.',
+  'Settings could not be saved. Try again.':'सेटिंग्ज सेव्ह झाल्या नाहीत. पुन्हा प्रयत्न करा.',
+  'No connection. Nothing was changed. Try again when you are back online.':'कनेक्शन नाही. काहीही बदललेले नाही. कनेक्शन आल्यावर पुन्हा प्रयत्न करा.',
+  'Someone changed this order on another device. Check the new total, then try again.':'दुसऱ्या डिव्हाइसवर ही ऑर्डर बदलली गेली. नवीन एकूण तपासा आणि पुन्हा प्रयत्न करा.',
+  'Error: {e}':'त्रुटी: {e}',
+  'Enter your 10-digit mobile number and password.':'तुमचा 10 अंकी मोबाइल नंबर आणि पासवर्ड टाका.',
+  'Email and password required.':'ईमेल आणि पासवर्ड आवश्यक आहे.',
+  'Please confirm your email first. Check your inbox for the confirmation link.':'आधी तुमचा ईमेल कन्फर्म करा. इनबॉक्समधील लिंक पहा.',
+  'Ask your admin to set a new password for you (Settings → Staff).':'अ‍ॅडमिनला नवीन पासवर्ड सेट करायला सांगा (सेटिंग्ज → कर्मचारी).',
+  'Type your email above first, then tap Forgot password.':'आधी वर तुमचा ईमेल टाका, मग पासवर्ड विसरलात वर टॅप करा.',
+  'No connection':'कनेक्शन नाही',
+  'Menu error: {e}':'मेनू त्रुटी: {e}',
+  'This order':'ही ऑर्डर',
+  'Could not save: {e}':'सेव्ह झाले नाही: {e}',
+  'Saved.':'सेव्ह झाले.',
+  'This order is already settled.':'ही ऑर्डर आधीच सेटल झाली आहे.',
+  'You can only settle your own orders. Ask an admin.':'तुम्ही फक्त स्वतःच्या ऑर्डर सेटल करू शकता. अ‍ॅडमिनला सांगा.',
+  'Cannot settle an empty order. Add items first.':'रिकामी ऑर्डर सेटल करता येत नाही. आधी पदार्थ जोडा.',
+  'Bill total must be greater than ₹0. Check the discount / adjustment.':'बिलाची रक्कम ₹0 पेक्षा जास्त हवी. सूट / फेरफार तपासा.',
+  'A Reason is required when Discount or Adjustment is applied. Please fill the Reason field.':'सूट किंवा फेरफार असल्यास कारण आवश्यक आहे. कृपया कारण लिहा.',
+  'Settling needs a connection, because the bill number comes from the server. The order is safe on this device.':'बिल नंबर सर्व्हरवरून येतो, म्हणून सेटल करायला कनेक्शन लागते. ऑर्डर या डिव्हाइसवर सुरक्षित आहे.',
+  'Settle {room} for {amt}?':'{room} चे {amt} चे बिल सेटल करायचे?',
+  '{who}, {n}. The bill gets its number, and its items and amount are final after this.':'{who}, {n}. बिलाला नंबर मिळेल. त्यानंतर आयटम आणि रक्कम बदलता येणार नाही.',
+  '{no} settled, {amt}.':'{no} सेटल झाले, {amt}.',
+  'You can only delete your own orders. Ask an admin.':'तुम्ही फक्त स्वतःच्या ऑर्डर हटवू शकता. अ‍ॅडमिनला सांगा.',
+  'Delete {what}?':'{what} हटवायचे?',
+  '{who}, {amt}. This cannot be undone.':'{who}, {amt}. हे परत आणता येणार नाही.',
+  'Deleted.':'हटवले.',
+  'Mobile number for {who}':'{who} यांचा मोबाइल नंबर',
+  'New password for {who}':'{who} यांच्यासाठी नवीन पासवर्ड',
+  'New password set.':'नवीन पासवर्ड सेट झाला.',
+  'Delete {who}?':'{who} हटवायचे?',
+  'Account deleted.':'खाते हटवले.',
+  'Password reset email sent to {who}.':'{who} वर पासवर्ड रीसेट ईमेल पाठवला.',
+  '{n} on this device not sent yet. They are kept here and go out when you next sign in on this device.':'या डिव्हाइसवर {n} अजून पाठवायची बाकी. त्या इथे सुरक्षित राहतील आणि तुम्ही या डिव्हाइसवर पुन्हा साइन इन केल्यावर जातील.',
+  'No connection. Orders are kept here and sent later. Settling has to wait.':'कनेक्शन नाही. ऑर्डर इथे राहतील आणि नंतर जातील. सेटल करायला थांबा.',
+  'Not sent yet: {n}.':'अजून पाठवायचे: {n}.',
+  'You will be signed out in 1 minute. Tap anywhere to stay signed in.':'1 मिनिटात साइन आउट होईल. साइन इन राहण्यासाठी कुठेही टॅप करा.',
+  'Not sent yet':'अजून पाठवले नाही',
+  '{who} was deleted on another device. Not saved: {what}.':'{who} दुसऱ्या डिव्हाइसवर हटवले गेले. सेव्ह झाले नाही: {what}.',
+  '{who} was already settled on another device. Not saved: {what}.':'{who} दुसऱ्या डिव्हाइसवर आधीच सेटल झाले. सेव्ह झाले नाही: {what}.',
+  '{who} was changed on another device while your connection was down. Check its items and discount.':'कनेक्शन नसताना {who} दुसऱ्या डिव्हाइसवर बदलले गेले. आयटम आणि सवलत तपासा.',
+  '{who}: another device printed these items at the same moment. Tell the kitchen to cook them once.':'{who}: दुसऱ्या डिव्हाइसने हेच आयटम त्याच वेळी प्रिंट केले. एकदाच बनवा असे किचनला सांगा.',
+  '{who}: not saved: {what}. {e}':'{who}: सेव्ह झाले नाही: {what}. {e}',
+  'You are not allowed to change this order.':'ही ऑर्डर बदलण्याची तुम्हाला परवानगी नाही.','You are not allowed to settle this order.':'ही ऑर्डर सेटल करण्याची तुम्हाला परवानगी नाही.',
+  'You are not allowed to delete this order.':'ही ऑर्डर हटवण्याची तुम्हाला परवानगी नाही.','This bill could not be changed.':'हे बिल बदलता आले नाही.',
+  'Sign out without a connection?':'कनेक्शन नसताना साइन आउट करायचे?','You cannot sign in again until the connection is back.':'कनेक्शन परत येईपर्यंत पुन्हा साइन इन करता येणार नाही.',
+  'Settling…':'सेटल होत आहे…','Deleting…':'हटवत आहे…','Checking…':'तपासत आहे…',
+  'Another device has just printed these items.':'दुसऱ्या डिव्हाइसने हे आयटम आत्ताच प्रिंट केले.',
+  'No connection, so another device may already have printed these. Ask before you print.':'कनेक्शन नाही, त्यामुळे दुसऱ्या डिव्हाइसने हे आधीच प्रिंट केले असू शकते. प्रिंट करण्याआधी विचारा.',
+  'Name and phone filled in. Now the room or table.':'नाव आणि फोन भरले. आता खोली किंवा टेबल लिहा.','Fill in the name and the room or table.':'नाव आणि खोली किंवा टेबल भरा.',
+  'The phone number needs 10 digits. You can also leave it empty.':'फोन नंबर 10 अंकी हवा. रिकामा ठेवला तरी चालेल.','Pick a bill date from {a} to {b}.':'{a} ते {b} मधील बिलाची तारीख निवडा.',
+  'Order started.':'ऑर्डर सुरू झाली.','Could not save. Check the connection and try again.':'सेव्ह झाले नाही. कनेक्शन तपासून पुन्हा प्रयत्न करा.',
+  'A bill can be dated back 15 days at most.':'बिलाची तारीख जास्तीत जास्त 15 दिवस मागची देता येते.','last here {when}':'शेवटची भेट {when}',
+  'Customer name':'ग्राहकाचे नाव','Room 5 or Table 3':'रूम 5 किंवा टेबल 3','10 digits':'10 अंक','Chrome on Android can fill this from your contacts.':'Android वरील Chrome हे तुमच्या संपर्कांमधून भरू शकते.',
+  'This bill will be dated {d}.':'या बिलावर {d} ही तारीख येईल.','Only an admin can change the bill date.':'बिलाची तारीख फक्त अ‍ॅडमिन बदलू शकतो.',
+  'This account is locked after {n} failed attempts. Another staff member can still sign in on this device.':'{n} चुकीच्या प्रयत्नांनंतर हे खाते लॉक होते. दुसरा कर्मचारी या डिव्हाइसवर साइन इन करू शकतो.',
+  'until this account can try again':'यानंतर हे खाते पुन्हा प्रयत्न करू शकेल',
+  'Main menu':'मुख्य मेनू',
+  'Pages':'पाने',
+  'From date':'या तारखेपासून',
+  'To date':'या तारखेपर्यंत',
+  'Month':'महिना',
+  'Year':'वर्ष',
+  'Category name':'श्रेणीचे नाव',
+  'Item name':'आयटमचे नाव',
+  'Sort customers':'ग्राहकांचा क्रम',
+  'visit':'भेट',
+  'visits':'भेटी',
+  '{n} settled':'{n} सेटल',
+  'Not for this account':'या खात्यासाठी नाही',
+  'Only the owner account can open these settings.':'ही सेटिंग्ज फक्त मालकाचे खाते उघडू शकते.',
+  'No accounts yet. Tap + to add one.':'अजून खाते नाही. जोडण्यासाठी + दाबा.',
+  'Set a new password':'नवीन पासवर्ड ठेवा',
+  'Password updated. Sign in with the new one.':'पासवर्ड बदलला. नवीन पासवर्डने साइन इन करा.',
+  'New password':'नवीन पासवर्ड',
+  'Same password again':'तोच पासवर्ड पुन्हा',
+  'At least 6 characters':'किमान 6 अक्षरे',
+  'Type it once more':'पुन्हा एकदा लिहा',
+  'This screen stopped working':'ही स्क्रीन बंद पडली',
+  'Saved orders are safe. Reload to carry on.':'सेव्ह केलेल्या ऑर्डर सुरक्षित आहेत. पुढे जाण्यासाठी रीलोड करा.',
+  'Fill in every field.':'सर्व माहिती भरा.','The password needs at least 6 characters.':'पासवर्ड किमान 6 अक्षरांचा हवा.',
+  '{n} new':'{n} नवीन','New items':'नवीन पदार्थ','Whole order':'पूर्ण ऑर्डर','Print again':'पुन्हा प्रिंट करा',
+  'Nothing new since the last KOT.':'शेवटच्या KOT नंतर काही नवीन नाही.',
+  'Printing sends the whole order again, marked as a repeat.':'प्रिंट केल्यास पूर्ण ऑर्डर पुन्हा जाईल; त्यावर REPEAT लिहिलेले असेल.',
+  'Marked as sent to the kitchen. If it did not print, open KOT and pick Whole order.':'किचनला पाठवले अशी नोंद झाली. प्रिंट झाले नसेल तर KOT उघडून पूर्ण ऑर्डर निवडा.',
+  'No items to send to kitchen.':'किचनला पाठवायला पदार्थ नाहीत.',
+  'Often ordered':'नेहमीचे',
+  'See order':'ऑर्डर पहा',
+  'Contact picker not supported on this device. Use Chrome on Android for this feature, or enter the number manually.':'या डिव्हाइसवर संपर्क निवडता येत नाही. Android वर Chrome वापरा किंवा नंबर टाइप करा.',
+  'Already exists.':'आधीच आहे.',
+  'Name required.':'नाव आवश्यक आहे.',
+  'This also deletes its {n}. Old bills keep their items.':'यातील {n} पण हटतील. जुन्या बिलांतील पदार्थ तसेच राहतील.',
+  'Valid price required.':'योग्य किंमत टाका.',
+  'Valid name and price.':'योग्य नाव आणि किंमत टाका.',
+  '{file} replaces the menu, categories, settings and orders that are in it. This cannot be undone. Download a backup first.':'{file} मधील मेनू, प्रकार, सेटिंग्ज आणि ऑर्डर सध्याच्या जागी येतील. हे परत फिरवता येणार नाही. आधी बॅकअप डाउनलोड करा.',
+  '{file} is removed from Google Drive for good.':'{file} Google Drive मधून कायमचे हटेल.',
+  'Tell them the password in person. You stay signed in.':'पासवर्ड त्यांना प्रत्यक्ष सांगा. तुम्ही साइन इन राहाल.',
+  'Everyone is signed out after this many minutes without a tap.':'इतकी मिनिटे कोणी टॅप केले नाही तर सर्वजण साइन आउट होतात.',
+  'Minutes':'मिनिटे',
+  'minutes':'मिनिटे',
+  'Now set to {n} minutes.':'सध्या {n} मिनिटे.',
+  'UPI QR code on bills':'बिलावरील UPI QR कोड',
+  'Printed in the payment block of every bill, on every device.':'प्रत्येक डिव्हाइसवर, प्रत्येक बिलाच्या पेमेंट भागात छापला जातो.',
+  'Bills print a QR that pays {id}, with the bill amount filled in. Upload your own code to replace it.':'बिलावर {id} ला पैसे देणारा QR रकमेसह छापला जातो. बदलण्यासाठी तुमचा कोड अपलोड करा.',
+  'Upload your UPI QR code and it prints on every bill. Until then, bills have no payment block.':'तुमचा UPI QR कोड अपलोड करा, तो प्रत्येक बिलावर छापला जाईल. तोपर्यंत बिलावर पेमेंट भाग नसेल.',
+  'Pays to':'पैसे जातात',
+  'Remove QR':'QR काढा',
+  'Change QR':'QR बदला',
+  'Upload QR':'QR अपलोड करा',
+  'Reading…':'वाचत आहे…',
+  'Shared with every device (web and phones) through the database.':'सर्व डिव्हाइसवर (वेब आणि फोन) हाच वापरला जातो.',
+  'Thermal printer':'थर्मल प्रिंटर',
+  'Configure how the Thermal button delivers bills to the printer. Bluetooth works on Chrome/Edge (Android, Desktop). For iOS/Safari, use the WebSocket relay.':'थर्मल बटण बिल प्रिंटरकडे कसे पाठवते ते निवडा. Bluetooth हे Chrome/Edge वर चालते (Android, डेस्कटॉप). iOS/Safari साठी WebSocket relay वापरा.',
+  'Relay URL (e.g. ws://192.168.1.10:8088)':'Relay URL (उदा. ws://192.168.1.10:8088)',
+  'Bluetooth':'Bluetooth',
+  'WebSocket relay (iOS)':'WebSocket relay (iOS)',
+  'Backup and restore':'बॅकअप आणि रिस्टोर',
+  'Manual JSON backup of menu, customers, orders, users, config.':'मेनू, ग्राहक, ऑर्डर, कर्मचारी आणि सेटिंग्जचा JSON बॅकअप.',
+  'Restore handles missing categories by auto-creating them. Item references in past orders are snapshots so they survive menu changes.':'रिस्टोर करताना नसलेले प्रकार आपोआप तयार होतात. जुन्या ऑर्डरमधील पदार्थ मेनू बदलला तरी तसेच राहतात.',
+  'Google Drive backup':'Google Drive बॅकअप',
+  'Not configured. To enable:':'सेट केलेले नाही. सुरू करण्यासाठी:',
+  'Disconnect':'डिस्कनेक्ट करा',
+  'Connect to Drive':'Drive जोडा',
+  'Auto-backup':'ऑटो बॅकअप',
+  'Last auto-backup':'शेवटचा ऑटो बॅकअप',
+  'Off':'बंद',
+  'Daily':'दररोज',
+  'Weekly':'दर आठवड्याला',
+  'Monthly':'दर महिन्याला',
+  'No backups in Drive yet.':'Drive मध्ये अजून बॅकअप नाही.',
+  'Restore':'रिस्टोर करा',
+  'Customer name cannot be empty.':'ग्राहकाचे नाव रिकामे ठेवता येत नाही.',
+  'Phone must be 10 digits (or empty).':'फोन 10 अंकी हवा (किंवा रिकामा ठेवा).',
+  'Customer details updated.':'ग्राहकाची माहिती बदलली.',
+  'Cannot send a zero-amount bill. Add items first.':'शून्य रकमेचे बिल पाठवता येत नाही. आधी पदार्थ जोडा.',
+  'Cannot print a zero-amount bill. Add items first.':'शून्य रकमेचे बिल प्रिंट करता येत नाही. आधी पदार्थ जोडा.',
+  'Cannot save a zero-amount bill. Add items first.':'शून्य रकमेचे बिल सेव्ह करता येत नाही. आधी पदार्थ जोडा.',
+  'Cannot print a zero-amount bill.':'शून्य रकमेचे बिल प्रिंट करता येत नाही.',
+  'Could not generate image.':'चित्र तयार झाले नाही.',
+  'Password must be at least 6 characters.':'पासवर्ड किमान 6 अक्षरांचा हवा.',
+  'Passwords do not match.':'पासवर्ड जुळत नाहीत.',
+  'Appearance — colour & theme':'स्वरूप: रंग आणि थीम',
+  'Open bill':'बिल उघडा',
+  'They sign in with this number and their password. Leave it empty to remove it.':'ते हा नंबर आणि पासवर्ड वापरून साइन इन करतात. काढण्यासाठी रिकामे ठेवा.',
+  'Tell them in person. It works at once.':'त्यांना प्रत्यक्ष सांगा. तो लगेच चालतो.',
+  'New password, at least 6 characters':'नवीन पासवर्ड, किमान 6 अक्षरे',
+  'This removes the account for good. The same email can be used to make a new one.':'खाते कायमचे हटेल. त्याच ईमेलने नवीन खाते करता येईल.',
+  'Sign out with unsent orders?':'न पाठवलेल्या ऑर्डर असताना साइन आउट करायचे?',
+  'Sign out':'साइन आउट',
+  'Download these bills as Excel (.xlsx)':'ही बिले Excel (.xlsx) मध्ये डाउनलोड करा',
+  'Restore this backup?':'हा बॅकअप रिस्टोर करायचा?',
+  'Disconnect Google Drive?':'Google Drive डिस्कनेक्ट करायचे?',
+  'Automatic backups stop on every device until someone connects again.':'कोणी पुन्हा जोडेपर्यंत सर्व डिव्हाइसवर ऑटो बॅकअप बंद राहतील.',
+  'Delete this backup?':'हा बॅकअप हटवायचा?',
+  'Delete every Drive backup?':'Drive मधील सर्व बॅकअप हटवायचे?',
+  'All backup files are removed for good. If the database is ever lost, there is nothing left to restore from.':'सर्व बॅकअप फाइल्स कायमच्या हटतील. डेटाबेस गेला तर परत आणायला काहीही उरणार नाही.',
+  'Delete all':'सर्व हटवा',
+  'Type DELETE to confirm':'खात्रीसाठी DELETE टाइप करा',
+  'Type DELETE to confirm.':'खात्रीसाठी DELETE टाइप करा.',
+  'Remove the UPI QR code?':'UPI QR कोड काढायचा?',
+  'Bills on every device stop showing it.':'कोणत्याही डिव्हाइसच्या बिलावर तो दिसणार नाही.',
+  'Remove':'काढा',
+  'Delete every backup from Drive':'Drive मधील सर्व बॅकअप हटवा',
+  'Customer\'s mobile number':'ग्राहकाचा मोबाइल नंबर',
+  'It is saved with this bill.':'तो या बिलासोबत सेव्ह होतो.',
+  'Continue':'पुढे',
+  'This order was deleted on another device.':'ही ऑर्डर दुसऱ्या डिव्हाइसवर हटवली आहे.',
+  'This order was already settled on another device.':'ही ऑर्डर दुसऱ्या डिव्हाइसवर आधीच सेटल झाली आहे.',
+  
+  
+  'Your account has been removed. Contact your admin.':'तुमचे खाते काढले आहे. अ‍ॅडमिनशी संपर्क करा.',
+  'Your account has been disabled. Contact your admin.':'तुमचे खाते बंद केले आहे. अ‍ॅडमिनशी संपर्क करा.',
+  'Mobile number saved.':'मोबाइल नंबर सेव्ह झाला.',
+  'Mobile number removed.':'मोबाइल नंबर काढला.',
+  'Mobile number must be 10 digits.':'मोबाइल नंबर 10 अंकी हवा.',
+  'Phone must be a 10-digit Indian mobile number.':'फोन 10 अंकी भारतीय मोबाइल नंबर हवा.',
+  'Connected':'कनेक्ट आहे',
+  'Not connected':'कनेक्ट नाही',
+  'Connecting…':'कनेक्ट होत आहे…',
+  'Loading older bills…':'जुनी बिले उघडत आहे…',
+  'Older bills show here once there is a connection.':'कनेक्शन आल्यावर जुनी बिले इथे दिसतील.',
+  'Web Bluetooth works on this device.\nIf you get "globally disabled" error: open chrome://flags, search "Web Bluetooth", enable it and relaunch Chrome, or switch to the WebSocket relay.':'या डिव्हाइसवर Web Bluetooth चालते.\n"globally disabled" त्रुटी आली तर chrome://flags उघडा, "Web Bluetooth" शोधून सुरू करा आणि Chrome पुन्हा उघडा, किंवा WebSocket relay वापरा.',
+  'Web Bluetooth does not work in this browser (iOS Safari, or turned off in Chrome).\nUse the WebSocket relay, a tiny helper that runs on any LAN device.':'या ब्राउझरमध्ये Web Bluetooth चालत नाही (iOS Safari, किंवा Chrome मध्ये बंद).\nWebSocket relay वापरा; तो LAN वरील कोणत्याही डिव्हाइसवर चालतो.',
+  'OK':'ठीक आहे',
+  'dish':'पदार्थ',
+  'dishes':'पदार्थ',
+  'order':'ऑर्डर',
+  'orders':'ऑर्डर'
 };
 // Translate an interface string; unknown strings fall through unchanged.
 function t(s){if(I18N_LANG!=='mr'||s==null)return s;var v=MR[s];return v!==undefined?v:s;}
+// The same with values filled in: tf('Settle {room}?',{room:'Table 4'}).
+function tf(s,v){return t(s).replace(/\{(\w+)\}/g,function(m,k){return v[k]===undefined?m:v[k];});}
+setTranslate(t);
+try{document.documentElement.lang=I18N_LANG;}catch(e){}
 var tr=t; // for scopes where `t` is a local variable (BillModal's total)
 function isMarathi(){return I18N_LANG==='mr';}
 function setLang(l){try{localStorage.setItem('gv-lang',l);}catch(e){}I18N_LANG=l;location.reload();}
@@ -471,26 +687,12 @@ function TranslateToggle(){
 }
 
 // ── HELPERS ────────────────────────────────────────
-function tot(items){return items.reduce(function(s,i){return s+i.price*i.qty;},0);}
-// Raw items total
-function rawTotal(cust){return tot(cust.items||[]);}
-// Discount amount = % of raw total, only if discount checkbox on
-function discountAmt(cust){
-  if(cust.discount_on&&Number(cust.discount_pct)>0)
-    return Math.round(rawTotal(cust)*Number(cust.discount_pct)/100);
-  return 0;
-}
-// Flat adjustment, only if adjustment checkbox on
-function adjustAmt(cust){
-  return cust.adjustment_on?(Number(cust.adjustment)||0):0;
-}
-// Grand total = items − discount + adjustment
-function finalTotal(cust){
-  return rawTotal(cust)-discountAmt(cust)+adjustAmt(cust);
-}
 // Time alone for today's orders; the date is added only when it is not today.
 function shortWhen(d){return new Date(d).toDateString()===new Date().toDateString()?timeOf(d):fmtDT(d);}
 function plural(n,one,many){return n+' '+t(n===1?one:many);}
+// What a typed discount or adjustment counts as. The limits on the inputs are advisory only.
+function pctOf(v){return Math.max(0,Math.min(100,Number(v)||0));}
+function adjOf(v){return Math.max(-1000000,Math.min(1000000,Number(v)||0));}
 function itemCount(c){return (c.items||[]).reduce(function(s,i){return s+(Number(i.qty)||0);},0);}
 function useWide(min){
   var q='(min-width:'+min+'px)';
@@ -516,6 +718,7 @@ function escHtml(s){
 // Avoids the broken hidden-iframe + DOM-injection paths (3rd-party Bluetooth printer apps
 // re-render the parent DOM and capture the whole app). Must be called synchronously from a
 // click handler so popup blockers allow it. Falls back to a download-as-HTML if blocked.
+// Returns false only when nothing could be handed over.
 function printInNewWindow(title,css,bodyHtml){
   var html='<!DOCTYPE html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>'+escHtml(title)+'</title><style>'+css+'</style></head><body>'+bodyHtml+'<script>window.onload=function(){setTimeout(function(){try{window.focus();window.print();}catch(e){}},250);};window.onafterprint=function(){setTimeout(function(){try{window.close();}catch(e){}},300);};<\/script></body></html>';
   var w=null;
@@ -529,29 +732,25 @@ function printInNewWindow(title,css,bodyHtml){
       a.href=url;a.download=title+'.html';
       document.body.appendChild(a);a.click();document.body.removeChild(a);
       setTimeout(function(){URL.revokeObjectURL(url);},1000);
-      alert('Popup blocked. The receipt was downloaded instead: open it and print from your browser.');
-    }catch(e){alert('Print failed: popup blocked and download fallback errored ('+e.message+').');}
-    return;
+      oops('Popup blocked. The receipt was downloaded instead: open it and print from your browser.');
+    }catch(e){oops('Print failed: popup blocked and download fallback errored ('+e.message+').');return false;}
+    return true;
   }
   try{
     w.document.open();
     w.document.write(html);
     w.document.close();
+    return true;
   }catch(e){
     try{w.close();}catch(_){}
-    alert('Print failed: '+e.message);
+    oops('Print failed: '+e.message);
+    return false;
   }
 }
 // Format a bill number as INV-00001
 function fmtBill(n){
   if(!n)return '';
   return 'INV-'+String(n).padStart(5,'0');
-}
-// Normalize an item's timestamps array (handles legacy data with just addedAt)
-function itemTimes(it){
-  if(Array.isArray(it.times)) return it.times;
-  if(it.addedAt) return [it.addedAt];
-  return [];
 }
 // Format a specific ISO timestamp (used for bill date — may be backdated)
 function dateOf(iso){return new Date(iso).toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'});}
@@ -688,6 +887,57 @@ function fetchAllRows(table,shape){
     });
   }
   return page(0);
+}
+
+// With an expired sign-in that cannot be renewed (no connection), requests go out as a
+// stranger, and the database answers "no rows" instead of an error. Never act on that.
+function signedIn(){return supa.auth.getSession().then(function(r){return !!(r.data&&r.data.session);},function(){return false;});}
+// Who was signed in here last, to open the app with no connection.
+function savedUser(){
+  try{var s=JSON.parse(localStorage.getItem(supa.auth.storageKey));return s&&s.user&&s.user.id?s.user:null;}catch(e){return null;}
+}
+function sameJson(a,b){return JSON.stringify(a)===JSON.stringify(b);}
+// The last menu seen, so the app can take orders when it is opened with no connection.
+function readBase(){try{return JSON.parse(localStorage.getItem('gv-base'))||{};}catch(e){return {};}}
+function saveBase(b){try{localStorage.setItem('gv-base',JSON.stringify(b));}catch(e){}}
+
+// Change some settings and leave the rest alone. The bill counter lives in the same row and
+// moves whenever anyone settles, so the write only counts if the counter has not moved
+// since it was read. Otherwise it would wind the counter back and repeat a bill number.
+function saveConfig(fields,tries){
+  return supa.from('mh_config').select('data').eq('id','app').maybeSingle().then(function(r){
+    if(r.error)throw new Error(sbErr(r.error));
+    if(!r.data)return supa.from('mh_config').insert({id:'app',data:fields}).then(function(w){if(w.error)throw new Error(sbErr(w.error));});
+    var cfg=r.data.data||{},no=cfg.lastBillNo;
+    var q=supa.from('mh_config').update({data:Object.assign({},cfg,fields)}).eq('id','app');
+    q=no==null?q.is('data->>lastBillNo',null):q.eq('data->>lastBillNo',String(no));
+    return q.select('id').then(function(w){
+      if(w.error)throw new Error(sbErr(w.error));
+      if(w.data&&w.data.length)return;
+      if((tries||0)>=5)throw new Error(t('Settings could not be saved. Try again.'));
+      return saveConfig(fields,(tries||0)+1);
+    });
+  });
+}
+// What to tell staff when an order change does not go through.
+// What a list of refused changes was, in words: "+1 Poha, Discount".
+function lostText(list,order){
+  var out=[];
+  function add(s){if(s&&out.indexOf(s)===-1)out.push(s);}
+  list.forEach(function(c){
+    if(c.type==='add')add('+1 '+c.item.name);
+    else if(c.type==='remove'){var it=(order.items||[]).find(function(i){return i.id===c.mid;});add('−1 '+(it?it.name:t('item')));}
+    else if(c.type==='create')add(t('New order'));
+    else if(c.type==='kot')add('KOT');
+    else Object.keys(c.fields||{}).forEach(function(k){add(t(/^disc/.test(k)?'Discount':/^adj/.test(k)?'Adjustment':k==='reason'?'Reason':k==='phone'?'Phone':'Name'));});
+  });
+  return out.join(', ');
+}
+function syncText(e){
+  if(e.code==='offline')return t('No connection. Nothing was changed. Try again when you are back online.');
+  if(e.code==='changed')return t('Someone changed this order on another device. Check the new total, then try again.');
+  if(e.code==='closed')return t(e.message==='deleted'?'This order was deleted on another device.':'This order was already settled on another device.');
+  return tf('Error: {e}',{e:t(e.message)});
 }
 
 function loadMenu(){
@@ -887,8 +1137,8 @@ function LoginScreen(){
   function doForgot(){
     // No SMS: with a mobile number, an admin sets a new password (free).
     if(!useEmail){setErr('');setConfirmMsg('Ask your admin to set a new password for you (Settings → Staff).');return;}
-    var em=(email.trim()||prompt('Enter your registered email:')||'').trim();
-    if(!em)return;
+    var em=email.trim();
+    if(!em){setErr('Type your email above first, then tap Forgot password.');return;}
     setBusy(true);setErr('');setConfirmMsg('');
     supa.auth.resetPasswordForEmail(em).then(function(r){
       setBusy(false);
@@ -922,7 +1172,7 @@ function LoginScreen(){
   }
 
   return h('div',{className:'login-wrap'},
-    h('button',{type:'button',className:'login-appear-btn',title:'Appearance — colour & theme','aria-label':t('Appearance'),onClick:function(){setAppearOpen(true);}},
+    h('button',{type:'button',className:'login-appear-btn',title:t('Appearance'),'aria-label':t('Appearance'),onClick:function(){setAppearOpen(true);}},
       ic('palette'),h('span',null,t('Colours'))),
     h('div',{className:'login-stage'},
     loginReceipt(),
@@ -932,11 +1182,11 @@ function LoginScreen(){
       locked
         ? h('div',{className:'lock-card',role:'alert'},
             h('div',{className:'lock-ic'},lockSvg()),
-            h('div',{className:'lock-title'},'Too many attempts'),
-            h('div',{className:'lock-msg'},'This account is locked after '+LOCK_MAX+' failed attempts. Another staff member can still sign in on this device.'),
+            h('div',{className:'lock-title'},t('Too many attempts')),
+            h('div',{className:'lock-msg'},tf('This account is locked after {n} failed attempts. Another staff member can still sign in on this device.',{n:LOCK_MAX})),
             h('div',{className:'lock-timer'},fmtRemain(remain)),
-            h('div',{className:'lock-timer-lbl'},'until this account can try again'),
-            h('button',{className:'btn',style:{width:'100%',justifyContent:'center',marginTop:16},onClick:function(){setLockUntil(0);setLockEmail('');setEmail('');setPass('');setErr('');}},'Use a different account')
+            h('div',{className:'lock-timer-lbl'},t('until this account can try again')),
+            h('button',{className:'btn',style:{width:'100%',justifyContent:'center',marginTop:16},onClick:function(){setLockUntil(0);setLockEmail('');setEmail('');setPass('');setErr('');}},t('Use a different account'))
           )
         : confirmMsg
           ? h('div',null,
@@ -944,7 +1194,7 @@ function LoginScreen(){
               h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center',marginTop:8},onClick:function(){setConfirmMsg('');}},'Back to sign in')
             )
           : h('div',null,
-              err&&h('div',{className:'msg-err',role:'alert'},err),
+              err&&h('div',{className:'msg-err',role:'alert'},t(err)),
               useEmail
                 ? h('div',{className:'fld'},h('label',{htmlFor:'lg-email'},t('Email')),
                     h('input',{id:'lg-email',type:'email',autoComplete:'username',inputMode:'email',value:email,onChange:function(e){setEmail(e.target.value);},placeholder:'you@example.com',onKeyDown:onKey}))
@@ -977,16 +1227,17 @@ function App(props){
   // Dynamic admin check: prefer DB role (mh_users.role), fallback to GH_ADMINS for bootstrap
   var admin=isAdminEmail(user.email);
   var _tab=useState('orders');var tab=_tab[0];var setTab=_tab[1];
-  var _cats=useState(INIT_CATS);var cats=_cats[0];var setCats=_cats[1];
-  var _menu=useState([]);var menu=_menu[0];var setMenu=_menu[1];
-  var _custs=useState([]);var custs=_custs[0];var setCusts=_custs[1];
+  var _base=useState(readBase)[0];
+  var _cats=useState(_base.cats||INIT_CATS);var cats=_cats[0];var setCats=_cats[1];
+  var _menu=useState(_base.menu||[]);var menu=_menu[0];var setMenu=_menu[1];
+  // Orders come from the sync layer (store.js): server rows plus this device's unsent changes.
+  var _sync=useState({orders:[],unsent:[],changes:0,online:true,ready:false,whole:false});var sync=_sync[0];var setSync=_sync[1];
+  var custs=sync.orders;
+  var storeRef=React.useRef(null);
   var _users=useState([]);var users=_users[0];var setUsers=_users[1];
   var _selId=useState(null);var selId=_selId[0];var setSelId=_selId[1];
   var _billId=useState(null);var billId=_billId[0];var setBillId=_billId[1];
   var _appear=useState(false);var appearOpen=_appear[0];var setAppearOpen=_appear[1];
-  // Preview bill number — peeks at lastBillNo+1 from config; only used for unsettled previews
-  var _previewBN=useState(null);var previewBillNo=_previewBN[0];var setPreviewBillNo=_previewBN[1];
-  var _dbOk=useState(null);var dbOk=_dbOk[0];var setDbOk=_dbOk[1];
   var _err=useState('');var appErr=_err[0];var setAppErr=_err[1];
   var _menuErr=useState('');var menuErr=_menuErr[0];var setMenuErr=_menuErr[1];
   var _myUser=useState(null);var myUser=_myUser[0];var setMyUser=_myUser[1];
@@ -998,23 +1249,53 @@ function App(props){
   var _upiQr=useState('');var upiQrText=_upiQr[0];var setUpiQrText=_upiQr[1];
   // In-flight settle guard — prevents a double-tap (or lag) from allocating two bill numbers.
   var settlingRef=React.useRef({});
-  // Per-order write queue — serializes +/- item taps so a fast burst can't read the
-  // same snapshot and lose increments.
-  var itemQueueRef=React.useRef({});
+  // Orders being settled or deleted right now: their panel says so and takes no taps.
+  var _busy=useState({});var busyIds=_busy[0];
+  function setBusy(cid,what){_busy[1](function(p){var n=Object.assign({},p);if(what)n[cid]=what;else delete n[cid];return n;});}
 
-  // ── Fetch all data from Supabase ──
-  function fetchAll(silent){
-    loadMenu()
-      .then(function(d){setMenuErr('');setMenu(d);setDbOk(true);})
-      .catch(function(e){setMenuErr('Menu error: '+e.message);setDbOk(false);});
-    loadCats().then(setCats).catch(function(){});
-    loadCustomers().then(setCusts).catch(function(e){setAppErr('Customers: '+e.message);});
-    if(admin) loadUsers().then(setUsers).catch(function(){});
+  // ── Menu, categories, staff ──
+  // These change a few times a day, so they are read once a minute, after a change made
+  // here, and when the app comes back to the front. Orders have their own schedule.
+  function fetchBase(){
+    signedIn().then(function(ok){
+      if(!ok)throw new Error(t('No connection'));
+      return Promise.all([loadMenu(),loadCats()]);
+    }).then(function(r){
+      setMenuErr('');
+      setMenu(function(p){return sameJson(p,r[0])?p:r[0];});
+      setCats(function(p){return sameJson(p,r[1])?p:r[1];});
+      saveBase({menu:r[0],cats:r[1]});
+    }).catch(function(e){if(!readBase().menu)setMenuErr(tf('Menu error: {e}',{e:e.message}));});
   }
+  function fetchUsers(){
+    loadUsers().then(function(d){setUsers(function(p){return sameJson(p,d)?p:d;});}).catch(function(){});
+  }
+  function fetchAll(){fetchBase();if(admin)fetchUsers();return storeRef.current?storeRef.current.refresh(true):Promise.resolve();}
+  function orderNow(cid){var v=storeRef.current&&storeRef.current.view;return v&&v.orders.find(function(c){return c.id===cid;});}
+
+  useEffect(function(){
+    var locks=navigator.locks;
+    var st=storeRef.current=createStore({db:supa,signedIn:signedIn,uid:user.id,disk:window.localStorage,onChange:setSync,
+      lock:locks?function(name,fn){return locks.request(name,fn);}:undefined,
+      onNotice:function(n){
+        var o=n.order||{},who=[o.room,o.name].filter(Boolean).join(', ')||t('This order'),what=lostText(n.lost||[],o);
+        if(n.type==='closed')oops(tf(n.message==='deleted'
+          ?'{who} was deleted on another device. Not saved: {what}.'
+          :'{who} was already settled on another device. Not saved: {what}.',{who:who,what:what}));
+        else if(n.type==='check')oops(tf('{who} was changed on another device while your connection was down. Check its items and discount.',{who:who}));
+        else if(n.type==='twice')oops(tf('{who}: another device printed these items at the same moment. Tell the kitchen to cook them once.',{who:who}));
+        else oops(what?tf('{who}: not saved: {what}. {e}',{who:who,what:what,e:t(n.message)}):tf('Could not save: {e}',{e:t(n.message)}));
+      }});
+    st.start();
+    function wake(){if(!document.hidden&&navigator.onLine!==false){st.flush();st.refresh();fetchBase();}}
+    document.addEventListener('visibilitychange',wake);
+    window.addEventListener('online',wake);
+    return function(){st.stop();document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake);};
+  },[]);
 
   // ── Seed default data if tables are empty ──
   function seed(){
-    supa.from('mh_menu').select('id').limit(1).then(function(r){
+    signedIn().then(function(ok){return ok?supa.from('mh_menu').select('id').limit(1):{error:true};}).then(function(r){
       if(!r.error&&(!r.data||r.data.length===0)){
         var rows=INIT_MENU.map(function(m){return{id:m.id,cat:m.cat,name:m.name,price:m.price};});
         supa.from('mh_menu').insert(rows).then(function(){});
@@ -1025,7 +1306,7 @@ function App(props){
 
   useEffect(function(){
     seed();
-    fetchAll(true);
+    fetchBase();
     // Fetch current user's record for display name + LIVE role/active enforcement.
     // Re-checked on an interval so a mid-session Disable / delete takes effect without
     // waiting for the user to sign out — closes the "no kill switch" gap.
@@ -1034,10 +1315,10 @@ function App(props){
         .then(function(r){
           if(!r.data)return;
           if(r.data.active===false||r.data.role==='deleted'){
-            alert(r.data.role==='deleted'
+            oops(r.data.role==='deleted'
               ?'Your account has been removed. Contact your admin.'
               :'Your account has been disabled. Contact your admin.');
-            supa.auth.signOut();
+            signOut();
             return;
           }
           setMyUser(r.data);
@@ -1068,20 +1349,27 @@ function App(props){
     }
     heartbeat();
     var hb=setInterval(heartbeat,30000);
-    // Poll every 5s for live updates across devices
-    var t=setInterval(fetchAll,5000);
+    var t=setInterval(function(){if(!document.hidden)fetchBase();},60000);
     return function(){clearInterval(t);clearInterval(hb);clearInterval(cfgT);clearInterval(meT);};
   },[]);
 
   // ── Idle auto-logout with warning ──
+  var stayRef=React.useRef(false); // offline, or something is not sent yet
   var _idleWarn=useState(false);var idleWarn=_idleWarn[0];var setIdleWarn=_idleWarn[1];
   useEffect(function(){
     if(!sessionTimeout||sessionTimeout<=0)return;
     var idleMs=sessionTimeout*60*1000;
     var warnMs=Math.max(0,idleMs-60*1000); // warn 1 minute before
     var timer,wtimer;
+    // Signing in needs a connection, so signing out without one would lock the waiter out,
+    // away from orders that are only on this device. Wait, then give the usual minute.
     function logout(){
-      supa.auth.signOut();
+      if(!stayRef.current){signOut();return;}
+      setIdleWarn(false);
+      (function wait(){timer=setTimeout(function(){
+        if(stayRef.current)return wait();
+        setIdleWarn(true);timer=setTimeout(logout,60000);
+      },5000);})();
     }
     function reset(){
       clearTimeout(timer);clearTimeout(wtimer);
@@ -1099,7 +1387,8 @@ function App(props){
   },[sessionTimeout]);
 
   // ── Online/offline detection ──
-  var _online=useState(navigator.onLine!==false);var online=_online[0];var setOnline=_online[1];
+  var _net=useState(navigator.onLine!==false);var online=_net[0]&&sync.online;var setOnline=_net[1];
+  stayRef.current=!online||sync.unsent.length>0;
   useEffect(function(){
     function up(){setOnline(true);}
     function down(){setOnline(false);}
@@ -1164,10 +1453,7 @@ function App(props){
       backupDatabase(true).then(function(dump){return Drive.upload(dump);}).then(function(){
         var nowIso=new Date().toISOString();
         setDriveLast(nowIso);
-        return supa.from('mh_config').select('data').eq('id','app').maybeSingle().then(function(r){
-          var cfg=(r.data&&r.data.data)||{};cfg.driveLast=nowIso;
-          return supa.from('mh_config').upsert({id:'app',data:cfg});
-        });
+        return saveConfig({driveLast:nowIso});
       }).catch(function(e){console.error('Auto backup failed:',e);});
     }
     check();
@@ -1177,10 +1463,7 @@ function App(props){
 
   function saveDriveInterval(iv){
     setDriveInterval(iv);
-    supa.from('mh_config').select('data').eq('id','app').maybeSingle().then(function(r){
-      var cfg=(r.data&&r.data.data)||{};cfg.driveInterval=iv;
-      return supa.from('mh_config').upsert({id:'app',data:cfg});
-    }).catch(showErr);
+    saveConfig({driveInterval:iv}).catch(showErr);
   }
 
   function restoreFromBackup(dump,onLog){
@@ -1243,85 +1526,39 @@ function App(props){
   function saveSessionTimeout(mins){
     var m=Math.max(1,Number(mins)||30);
     setSessionTimeout(m);
-    // Merge into existing config so other keys (lastBillNo) aren't wiped
-    supa.from('mh_config').select('data').eq('id','app').maybeSingle()
-      .then(function(r){
-        var cfg=(r.data&&r.data.data)||{};
-        cfg.sessionTimeout=m;
-        return supa.from('mh_config').upsert({id:'app',data:cfg});
-      })
-      .then(function(r){if(r&&r.error)showErr(new Error(sbErr(r.error)));})
-      .catch(showErr);
+    saveConfig({sessionTimeout:m}).then(function(){say('Saved.');}).catch(showErr);
   }
 
-  // Save (or, with '', remove) the shared UPI QR. Read-merge-write so no other setting is lost.
+  // Save (or, with '', remove) the shared UPI QR.
   function saveUpiQr(text){
     var v=validUpiQr(text);
     setUpiQrText(v);
-    return supa.from('mh_config').select('data').eq('id','app').maybeSingle()
-      .then(function(r){
-        if(r.error)throw new Error(sbErr(r.error));
-        var cfg=(r.data&&r.data.data)||{};
-        cfg.upiQrText=v;
-        return supa.from('mh_config').upsert({id:'app',data:cfg});
-      })
-      .then(function(r){if(r&&r.error)throw new Error(sbErr(r.error));});
+    return saveConfig({upiQrText:v});
   }
 
   function showErr(e){setAppErr(e.message||String(e));}
 
-  // ── Customer ops ──
+  // ── Order changes ──
+  // Each shows at once, is kept on this device, and goes to the server in order.
   function addCust(name,room,phone,dateISO){
-    var id=uuid();
-    var d=dateISO||new Date().toISOString();
-    var row={id:id,name:name,room:room,phone:phone,date:d,
-      added_by:user.email,items:[],status:'active',created_at:new Date().toISOString()};
-    // Return the promise (and rethrow) so the caller can keep the form open + show a
-    // real error instead of a fake "added!" when the write fails offline.
-    return supa.from('mh_customers').insert(row)
-      .then(function(r){if(r.error)throw new Error(sbErr(r.error));return fetchAll();})
-      .then(function(){setSelId(id);setTab('orders');})
-      .catch(function(e){showErr(e);throw e;});
+    var id=uuid(),now=new Date().toISOString();
+    storeRef.current.change(id,{type:'create',row:{id:id,name:name,room:room,phone:phone,date:dateISO||now,
+      added_by:user.email,items:[],status:'active',created_at:now}});
+    setSelId(id);setTab('orders');
   }
+  // Resolves to true once saved (or safely kept for sending), false if it was refused.
   function updateCustomer(cid,fields){
-    setCusts(function(prev){return prev.map(function(c){return c.id===cid?Object.assign({},c,fields):c;});});
-    supa.from('mh_customers').update(fields).eq('id',cid)
-      .then(function(r){if(r.error)throw new Error(sbErr(r.error));})
-      .catch(function(e){showErr(e);fetchAll();});
+    var o=orderNow(cid);
+    if(!o)return Promise.resolve(false);
+    if(o.status==='active'){storeRef.current.change(cid,{type:'patch',fields:fields});return Promise.resolve(true);}
+    return storeRef.current.amend(cid,fields).then(function(){return true;},function(e){oops(syncText(e));return false;});
   }
   function upsertItem(cid,mid,delta){
-    // Chain each op after the previous one for the SAME order, so a rapid +/- burst
-    // (or this device's own concurrent taps) can't read the same snapshot and lose
-    // increments. Each op re-fetches the latest row before writing.
-    var prev=itemQueueRef.current[cid]||Promise.resolve();
-    var next=prev.then(function(){
-    return supa.from('mh_customers').select('items').eq('id',cid).maybeSingle()
-      .then(function(r){
-        var live=(r.data&&r.data.items)||[];
-        var items=live.slice();
-        var idx=items.findIndex(function(i){return i.id===mid;});
-        var nowIso=new Date().toISOString();
-        if(idx!==-1){
-          var ex=items[idx];
-          var times=itemTimes(ex).slice();
-          if(delta>0){ for(var k=0;k<delta;k++) times.push(nowIso); }
-          else { for(var j=0;j<-delta;j++) times.pop(); }
-          items[idx]=Object.assign({},ex,{qty:times.length,times:times});
-          delete items[idx].addedAt; // drop legacy field
-          items=items.filter(function(i){return (i.qty||0)>0;});
-        } else {
-          var mi=menu.find(function(m){return m.id===mid;});
-          if(!mi||delta<1)return;
-          items.push({id:mi.id,name:mi.name,cat:mi.cat,price:mi.price,qty:delta,times:Array.apply(null,{length:delta}).map(function(){return nowIso;})});
-        }
-        setCusts(function(p){return p.map(function(c){return c.id===cid?Object.assign({},c,{items:items}):c;});});
-        return supa.from('mh_customers').update({items:items,updated_at:nowIso}).eq('id',cid);
-      })
-      .then(function(r){if(r&&r.error)throw new Error(sbErr(r.error));})
-      .catch(function(e){showErr(e);fetchAll();});
-    });
-    itemQueueRef.current[cid]=next.catch(function(){}); // keep the chain alive on error
-    return next;
+    var o=orderNow(cid);
+    if(!o||settlingRef.current[cid])return;
+    if(delta<0){var off=removalOf(o,mid);if(off)storeRef.current.change(cid,off);return;}
+    var mi=(o.items||[]).find(function(i){return i.id===mid;})||menu.find(function(m){return m.id===mid;});
+    if(mi)storeRef.current.change(cid,{type:'add',at:stamp(),item:{id:mi.id,name:mi.name,cat:mi.cat,price:mi.price}});
   }
   // R1 stock sync: after a successful settle, ask the DB to deduct stock for
   // this bill via mh_apply_bill_stock (atomic + idempotent — safe to re-run).
@@ -1344,19 +1581,25 @@ function App(props){
       .catch(function(e){console.warn('Stock sync failed — bill will appear in the Inventory app pending list:',e);});
   }
   function settle(cid){
-    var cust=custs.find(function(c){return c.id===cid;});
-    if(!cust)return;
-    if(cust.status!=='active'){alert('This order is already settled.');return;}
-    if(!admin&&cust.added_by!==user.email){alert('You can only settle your own orders. Ask an admin.');return;}
-    if(!cust.items||cust.items.length===0){alert('Cannot settle an empty order. Add items first.');return;}
+    var cust=orderNow(cid);
+    if(!cust||settlingRef.current[cid])return; // in-flight guard — ignore double-taps
+    if(cust.status!=='active'){oops('This order is already settled.');return;}
+    if(!admin&&cust.added_by!==user.email){oops('You can only settle your own orders. Ask an admin.');return;}
+    if(!cust.items||cust.items.length===0){oops('Cannot settle an empty order. Add items first.');return;}
     var total=finalTotal(cust);
-    if(total<=0){alert('Bill total must be greater than ₹0. Check the discount / adjustment.');return;}
+    if(total<=0){oops('Bill total must be greater than ₹0. Check the discount / adjustment.');return;}
     if((cust.discount_on||cust.adjustment_on)&&!(cust.reason||'').trim()){
-      alert('A Reason is required when Discount or Adjustment is applied. Please fill the Reason field.');return;
+      oops('A Reason is required when Discount or Adjustment is applied. Please fill the Reason field.');return;
     }
-    if(settlingRef.current[cid])return; // in-flight guard — ignore double-taps
-    if(!confirm('Settle this customer?'))return;
+    if(!online){oops('Settling needs a connection, because the bill number comes from the server. The order is safe on this device.');return;}
     settlingRef.current[cid]=true;
+    ask({title:tf('Settle {room} for {amt}?',{room:cust.room,amt:inr(total)}),
+      body:tf('{who}, {n}. The bill gets its number, and its items and amount are final after this.',{who:cust.name,n:plural(itemCount(cust),'item','items')}),ok:'Settle'})
+      .then(function(yes){if(yes){setBusy(cid,'settle');return stampBill(cust,total);}})
+      .then(function(){delete settlingRef.current[cid];setBusy(cid);},function(e){delete settlingRef.current[cid];setBusy(cid);oops(syncText(e));});
+  }
+  function stampBill(cust,total){
+    var cid=cust.id;
     // settled_at = the official, immutable "Bill Date & Time" and single source of
     // truth. Frozen ONCE here and never recomputed:
     //   • backdated order  → lock to the manually chosen date (cust.date)
@@ -1374,79 +1617,77 @@ function App(props){
     var orderDay=dayStart(cust.date),createdDay=dayStart(cust.created_at);
     var isBackdated=orderDay!==null&&createdDay!==null&&orderDay<createdDay;
     var settledAt=isBackdated?new Date(cust.date).toISOString():new Date().toISOString();
-    // Atomic, server-side bill-number allocation (next_bill_no RPC from SECURITY-MIGRATION.sql).
-    // .eq('status','active') makes the stamp idempotent: a concurrent settle updates 0 rows
-    // and the DB's unique index on bill_no guarantees numbers can never collide.
-    supa.rpc('next_bill_no')
-      .then(function(r){
-        if(r.error)throw new Error(sbErr(r.error));
-        return supa.from('mh_customers').update({status:'settled',settled_at:settledAt,bill_no:r.data}).eq('id',cid).eq('status','active');
-      })
-      .then(function(r){if(r.error)throw new Error(sbErr(r.error));syncBillStock(cid);return fetchAll();})
-      .then(function(){if(selId===cid)setSelId(null);})
-      .catch(showErr)
-      .then(function(){delete settlingRef.current[cid];},function(){delete settlingRef.current[cid];});
+    // The number comes from next_bill_no() on the server, and is stamped only on an order that
+    // is still open and still has the total the cashier agreed to (store.js).
+    return storeRef.current.settle(cid,settledAt,total).then(function(row){
+      syncBillStock(cid);
+      setSelId(function(p){return p===cid?null:p;});
+      say(tf('{no} settled, {amt}.',{no:fmtBill(row.bill_no),amt:inr(finalTotal(row))}),{action:{label:'Open bill',fn:function(){setBillId(cid);}}});
+    });
   }
   function delCust(cid){
-    var cust=custs.find(function(c){return c.id===cid;});
-    if(!cust)return;
-    if(!admin&&cust.added_by!==user.email){alert('You can only delete your own orders. Ask an admin.');return;}
-    if(!confirm('Delete this record?'))return;
-    supa.from('mh_customers').delete().eq('id',cid)
-      .then(function(r){if(r.error)throw new Error(sbErr(r.error));return fetchAll();})
-      .then(function(){if(selId===cid)setSelId(null);})
-      .catch(showErr);
+    var cust=orderNow(cid);
+    if(!cust||settlingRef.current[cid])return;
+    if(!admin&&cust.added_by!==user.email){oops('You can only delete your own orders. Ask an admin.');return;}
+    var what=cust.bill_no?fmtBill(cust.bill_no):cust.room;
+    ask({title:tf('Delete {what}?',{what:what}),danger:true,ok:'Delete',
+      body:tf('{who}, {amt}. This cannot be undone.',{who:cust.name,amt:inr(finalTotal(cust))})
+    }).then(function(yes){
+      if(!yes)return;
+      settlingRef.current[cid]=true;setBusy(cid,'delete');
+      return storeRef.current.remove(cid,cust).then(function(){setSelId(function(p){return p===cid?null:p;});say('Deleted.');});
+    }).catch(function(e){oops(syncText(e));})
+      .then(function(){delete settlingRef.current[cid];setBusy(cid);});
   }
+  function markKot(cid,ch){storeRef.current.change(cid,ch);}
+  function pullOrder(cid){return storeRef.current.pull(cid);}
   function setDiscount(cid,pct){
-    var p=Math.max(0,Math.min(100,Number(pct)||0)); // clamp 0–100% (input max is advisory only)
-    var on=p>0;
-    setCusts(function(prev){return prev.map(function(c){return c.id===cid?Object.assign({},c,{discount_on:on,discount_pct:p}):c;});});
-    supa.from('mh_customers').update({discount_on:on,discount_pct:p}).eq('id',cid)
-      .then(function(r){if(r.error)throw new Error(sbErr(r.error));})
-      .catch(function(e){showErr(e);fetchAll();});
+    var p=pctOf(pct);
+    patchIfNew(cid,{discount_on:p>0,discount_pct:p});
   }
   function setAdjustment(cid,amt){
-    var n=Math.max(-1000000,Math.min(1000000,Number(amt)||0)); // clamp to a sane ±10L range
-    var on=n!==0;
-    setCusts(function(prev){return prev.map(function(c){return c.id===cid?Object.assign({},c,{adjustment_on:on,adjustment:n}):c;});});
-    supa.from('mh_customers').update({adjustment_on:on,adjustment:n}).eq('id',cid)
-      .then(function(r){if(r.error)throw new Error(sbErr(r.error));})
-      .catch(function(e){showErr(e);fetchAll();});
+    var n=adjOf(amt);
+    patchIfNew(cid,{adjustment_on:n!==0,adjustment:n});
+  }
+  // Leaving a field without changing it is not a change.
+  function patchIfNew(cid,f){
+    var o=orderNow(cid);
+    if(o&&Object.keys(f).some(function(k){return (o[k]||0)!=(f[k]||0);}))updateCustomer(cid,f);
   }
 
   // ── Menu ops ──
   function addMenuItem(cat,name,price){
     var row={id:uuid(),cat:cat,name:name,price:parseInt(price)};
     supa.from('mh_menu').insert(row)
-      .then(function(r){if(r.error)throw new Error(sbErr(r.error));return fetchAll();})
+      .then(function(r){if(r.error)throw new Error(sbErr(r.error));return fetchBase();})
       .catch(showErr);
   }
   function updateMenuItem(id,name,price){
     supa.from('mh_menu').update({name:name,price:parseInt(price)}).eq('id',id)
-      .then(function(r){if(r.error)throw new Error(sbErr(r.error));return fetchAll();})
+      .then(function(r){if(r.error)throw new Error(sbErr(r.error));return fetchBase();})
       .catch(showErr);
   }
   function deleteMenuItem(id){
     supa.from('mh_menu').delete().eq('id',id)
-      .then(function(r){if(r.error)throw new Error(sbErr(r.error));return fetchAll();})
+      .then(function(r){if(r.error)throw new Error(sbErr(r.error));return fetchBase();})
       .catch(showErr);
   }
   function toggleMenuAvail(id,avail){
     supa.from('mh_menu').update({available:avail}).eq('id',id)
-      .then(function(r){if(r.error)throw new Error(sbErr(r.error));return fetchAll();})
+      .then(function(r){if(r.error)throw new Error(sbErr(r.error));return fetchBase();})
       .catch(showErr);
   }
   function saveCats(newCats,oldCat,newCat){
     supa.from('mh_categories').upsert({id:'main',list:newCats})
-      .then(function(r){if(r.error)throw new Error(sbErr(r.error));return fetchAll();})
+      .then(function(r){if(r.error)throw new Error(sbErr(r.error));return fetchBase();})
       .catch(showErr);
     if(oldCat&&newCat&&oldCat!==newCat){
       supa.from('mh_menu').update({cat:newCat}).eq('cat',oldCat)
-        .then(function(){fetchAll();}).catch(showErr);
+        .then(function(){fetchBase();}).catch(showErr);
     }
     if(!newCat&&oldCat){
       supa.from('mh_menu').delete().eq('cat',oldCat)
-        .then(function(){fetchAll();}).catch(showErr);
+        .then(function(){fetchBase();}).catch(showErr);
     }
   }
   // Batch-update sort_order for a list of item ids in the given order. Issues one update
@@ -1458,7 +1699,7 @@ function App(props){
     });
     Promise.all(ps).then(function(rs){
       for(var i=0;i<rs.length;i++){if(rs[i]&&rs[i].error)throw new Error(sbErr(rs[i].error));}
-      return fetchAll();
+      return fetchBase();
     }).catch(showErr);
   }
 
@@ -1486,7 +1727,7 @@ function App(props){
         return j;
       });});
     }).then(function(j){
-      fetchAll();
+      fetchUsers();
       var note=j.reused?' (linked to an existing auth account that was missing its app profile)':'';
       cb(null,'User "'+name+'" added!'+note);
     }).catch(function(e){console.error('[addUser]',e);cb(e.message);});
@@ -1505,55 +1746,54 @@ function App(props){
   }
   // Mobile number the user signs in with ('' removes it). Admin only, through user-admin.
   function setUserPhone(u){
-    var cur=u.phone||'';
-    var input=prompt('Mobile number for '+(u.display_name||u.email)+'\n(they sign in with this number and their password; leave empty to remove):',cur);
-    if(input===null)return;
-    var ph=normPhone(input);
-    if(input.trim()&&ph.length!==10){alert('Mobile number must be 10 digits.');return;}
-    callUserAdmin({action:'set-phone',userId:u.id,phone:ph})
-      .then(function(){fetchAll();alert(ph?'Mobile number saved.':'Mobile number removed.');})
-      .catch(function(e){alert('Error: '+e.message);});
+    askFor({title:tf('Mobile number for {who}',{who:u.display_name||u.email}),body:'They sign in with this number and their password. Leave it empty to remove it.',
+      label:'Mobile number',type:'tel',value:u.phone||'',ok:'Save',
+      check:function(v){return v.trim()&&normPhone(v).length!==10?'Mobile number must be 10 digits.':'';}
+    }).then(function(v){
+      if(v===null)return;
+      var ph=normPhone(v);
+      return callUserAdmin({action:'set-phone',userId:u.id,phone:ph})
+        .then(function(){fetchUsers();say(ph?'Mobile number saved.':'Mobile number removed.');});
+    }).catch(function(e){oops(tf('Error: {e}',{e:e.message}));});
   }
   // A new password for someone who forgot theirs. Free: no SMS or email involved.
   function setUserPassword(u){
-    var pw=prompt('New password for '+(u.display_name||u.email)+' (at least 6 characters).\nTell them in person; it works at once:','');
-    if(pw===null)return;
-    if(pw.length<6){alert('Password must be at least 6 characters.');return;}
-    callUserAdmin({action:'set-password',userId:u.id,password:pw})
-      .then(function(){alert('New password set.');})
-      .catch(function(e){alert('Error: '+e.message);});
+    askFor({title:tf('New password for {who}',{who:u.display_name||u.email}),body:'Tell them in person. It works at once.',
+      label:'New password, at least 6 characters',type:'password',ok:'Set password',
+      check:function(v){return v.length<6?'Password must be at least 6 characters.':'';}
+    }).then(function(pw){
+      if(pw===null)return;
+      return callUserAdmin({action:'set-password',userId:u.id,password:pw}).then(function(){say('New password set.');});
+    }).catch(function(e){oops(tf('Error: {e}',{e:e.message}));});
   }
   function toggleUserActive(id,current){
     callUserAdmin({action:'set-active',userId:id,active:!current})
-      .then(function(){fetchAll();}).catch(showErr);
+      .then(function(){fetchUsers();}).catch(showErr);
   }
   function changeUserRole(id,newRole){
     callUserAdmin({action:'set-role',userId:id,role:newRole})
-      .then(function(){fetchAll();}).catch(showErr);
+      .then(function(){fetchUsers();}).catch(showErr);
   }
   function deleteUser(id,email){
-    if(!confirm('Delete user "'+email+'" PERMANENTLY?\n\nThis fully removes them from Supabase Auth and the app. The same email can re-signup afterwards.'))return;
-    supa.auth.getSession().then(function(r){
-      var jwt=r&&r.data&&r.data.session&&r.data.session.access_token;
-      if(!jwt) throw new Error('Not signed in.');
-      var url=((window.GH_CONFIG||{}).supabaseUrl||'').replace(/\/rest\/v1\/?$/,'').replace(/\/$/,'')+'/functions/v1/user-admin';
-      return fetch(url,{
-        method:'POST',
-        headers:{'Content-Type':'application/json','Authorization':'Bearer '+jwt,'apikey':SUPABASE_KEY},
-        body:JSON.stringify({action:'delete-user',userId:id})
-      }).then(function(rs){return rs.json().then(function(j){if(!rs.ok) throw new Error(j.error||('HTTP '+rs.status)); return j;});});
-    }).then(function(){
-      fetchAll();
-      alert('User fully removed. The email can now be used to re-signup.');
-    }).catch(showErr);
+    ask({title:tf('Delete {who}?',{who:email}),body:'This removes the account for good. The same email can be used to make a new one.',danger:true,ok:'Delete account'})
+      .then(function(yes){
+        if(!yes)return;
+        return callUserAdmin({action:'delete-user',userId:id}).then(function(){fetchUsers();say('Account deleted.');});
+      }).catch(showErr);
   }
   function sendReset(email){
     supa.auth.resetPasswordForEmail(email)
-      .then(function(){alert('Password reset email sent to '+email);})
-      .catch(function(e){alert('Error: '+e.message);});
+      .then(function(){say(tf('Password reset email sent to {who}.',{who:email}));})
+      .catch(function(e){oops(tf('Error: {e}',{e:e.message}));});
   }
   function logout(){
-    supa.auth.signOut().then(function(){setTab('orders');setSelId(null);setBillId(null);});
+    var n=sync.unsent.length;
+    (n?ask({title:'Sign out with unsent orders?',body:tf('{n} on this device not sent yet. They are kept here and go out when you next sign in on this device.',{n:plural(n,'order','orders')}),danger:true,ok:'Sign out'}):
+      !online?ask({title:'Sign out without a connection?',body:'You cannot sign in again until the connection is back.',danger:true,ok:'Sign out'}):Promise.resolve(true))
+      .then(function(yes){if(yes)signOutNow();});
+  }
+  function signOutNow(){
+    signOut().then(function(){setTab('orders');setSelId(null);setBillId(null);});
   }
 
   // Resolve effective admin status BEFORE computing the visible orders list.
@@ -1564,6 +1804,35 @@ function App(props){
   if(myUser&&myUser.role==='admin') admin=true;
   if(myUser&&myUser.role==='user') admin=false;
 
+  // The dishes on the most settled bills of the last 60 days, for the first tab of the order
+  // screen. Open orders do not count, so tapping cannot change the list. Until the history is
+  // in, last time's list is used.
+  var popular=React.useMemo(function(){
+    if(!sync.whole){try{return JSON.parse(localStorage.getItem('gv-pop'))||[];}catch(e){return [];}}
+    var n={},since=Date.now()-60*86400000;
+    custs.forEach(function(c){if(c.status==='settled'&&new Date(c.date)>=since)(c.items||[]).forEach(function(i){n[i.id]=(n[i.id]||0)+(Number(i.qty)||0);});});
+    return menu.map(function(m){return m.id;}).filter(function(id){return n[id];}).sort(function(a,b){return n[b]-n[a];}).slice(0,10);
+  },[custs,menu,sync.whole]);
+  useEffect(function(){if(sync.whole)try{localStorage.setItem('gv-pop',JSON.stringify(popular));}catch(e){}},[popular.join(),sync.whole]);
+
+  // Desk keys: / jumps to search, N starts an order.
+  useEffect(function(){
+    function key(e){
+      if(e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]')||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
+      if(e.key==='/'){var el=document.querySelector('.op-pick input[type=search]')||document.querySelector('.body [data-search]');if(el){e.preventDefault();el.focus();el.select();}}
+      else if(e.key==='n'||e.key==='N'){e.preventDefault();setTab('new');}
+    }
+    window.addEventListener('keydown',key);
+    return function(){window.removeEventListener('keydown',key);};
+  },[]);
+
+  useEffect(function(){
+    if(!admin)return;
+    fetchUsers();
+    var iv=setInterval(function(){if(!document.hidden)fetchUsers();},30000);
+    return function(){clearInterval(iv);};
+  },[admin]);
+
   var active=admin
     ? custs.filter(function(c){return c.status==='active';})
     : custs.filter(function(c){return c.status==='active'&&c.added_by===user.email;});
@@ -1571,18 +1840,6 @@ function App(props){
   var todaySett=settled.filter(function(c){return c.settled_at&&new Date(c.settled_at).toDateString()===new Date().toDateString();});
   var todayRev=todaySett.reduce(function(s,c){return s+finalTotal(c);},0);
   var billCust=billId?custs.find(function(c){return c.id===billId;}):null;
-  // Fetch preview bill number whenever the bill modal opens for an unsettled order
-  useEffect(function(){
-    if(!billId){setPreviewBillNo(null);return;}
-    var c=custs.find(function(x){return x.id===billId;});
-    if(c&&(c.bill_no||c.status==='settled')){setPreviewBillNo(null);return;} // settled = locked, never preview
-    supa.from('mh_config').select('data').eq('id','app').maybeSingle()
-      .then(function(r){
-        var cfg=(r.data&&r.data.data)||{};
-        setPreviewBillNo((Number(cfg.lastBillNo)||0)+1);
-      },function(){setPreviewBillNo(null);});
-  },[billId]);
-
   var displayName=initCap(
     (myUser&&myUser.display_name) ||
     (user.user_metadata&&user.user_metadata.display_name) ||
@@ -1605,9 +1862,10 @@ function App(props){
 
   return h('div',{className:'wrap'},
     !online&&h('div',{className:'note off',role:'alert'},
-      ic('alert'),' You are offline. Changes will not be saved until the connection returns.'),
+      ic('alert'),' '+t('No connection. Orders are kept here and sent later. Settling has to wait.')
+        +(sync.unsent.length?' '+tf('Not sent yet: {n}.',{n:plural(sync.unsent.length,'order','orders')}):'')),
     idleWarn&&online&&h('div',{className:'note idle',role:'alert'},
-      ic('clock'),' You will be logged out in 1 minute due to inactivity. Move the mouse or tap to stay signed in.'),
+      ic('clock'),' '+t('You will be signed out in 1 minute. Tap anywhere to stay signed in.')),
     h('div',{className:'shell'},
     h('div',{className:'hdr'},
       h('div',{className:'logo'},h('em',{translate:'no'},brandMark())),
@@ -1617,21 +1875,23 @@ function App(props){
       })),
       h('div',{className:'hdr-side'},
         h('div',{className:'acct'},
-          h('span',{className:'acct-dot',title:dbOk===null?'Connecting…':dbOk?'DB Connected':'DB Error',
-            style:{background:dbOk===null?'#d1d5db':dbOk?'#22c55e':'#ef4444'}}),
+          h('span',{className:'acct-dot',title:t(!online?'No connection':sync.ready?'Connected':'Connecting…'),
+            style:{background:!online?'#ef4444':sync.ready?'#22c55e':'#d1d5db'}}),
           h('span',{className:'acct-name'},h('strong',{translate:'no'},displayName)),
           h('span',{className:admin?'badge-admin':'badge-user'},t(admin?'Admin':'Staff'))),
         h('div',{className:'side-tools'},
           h('span',{className:'side-tool'},h(TranslateToggle,null),h('span',{className:'side-lbl'},t('Language'))),
           h('span',{className:'side-tool'},
-            h('button',{className:'theme-toggle',title:'Appearance — colour & theme','aria-label':'Appearance',onClick:function(){setAppearOpen(true);}},ic('palette')),
+            h('button',{className:'theme-toggle',title:t('Appearance'),'aria-label':t('Appearance'),onClick:function(){setAppearOpen(true);}},ic('palette')),
             h('span',{className:'side-lbl'},t('Colours')))),
         h('button',{className:'side-signout','aria-label':t('Sign Out'),title:t('Sign Out'),onClick:logout},ic('power'),h('span',{className:'so-tx'},t('Sign Out')))
       )
     ),
     h('div',{className:'body'},
       appErr&&h('div',{className:'msg-err row bw',role:'alert'},h('span',null,appErr),ib('x','Close',function(){setAppErr('');})),
-      tab==='orders'  &&h(OrdersTab,  {active,menu,cats,selId,setSelId,upsertItem,settle,delCust,setBillId,menuErr,setDiscount,setAdjustment,updateCustomer,onNew:function(){setTab('new');}}),
+      !sync.whole&&['history','manager','customers'].indexOf(tab)!==-1&&h('div',{className:'msg-ok row',role:'status'},online&&h('span',{className:'spin'}),
+        h('span',null,t(online?'Loading older bills…':'Older bills show here once there is a connection.'))),
+      tab==='orders'  &&h(OrdersTab,  {active,popular,unsent:sync.unsent,online:online,ready:sync.ready,menu,cats,selId,setSelId,upsertItem,settle,delCust,setBillId,markKot,pullOrder,busyIds,menuErr,setDiscount,setAdjustment,updateCustomer,onNew:function(){setTab('new');}}),
       tab==='new'     &&h(NewTab,     {addCust,todayCnt:todayCount(custs),allCusts:custs,admin}),
       tab==='history' &&h(HistoryTab, {settled,todayRev,todaySett,cats,setBillId,delCust,admin,userEmail:user.email,users}),
       tab==='menu'    &&admin&&h(MenuTab,{cats,saveCats,menu,addMenuItem,updateMenuItem,deleteMenuItem,toggleMenuAvail,reorderItems}),
@@ -1644,12 +1904,9 @@ function App(props){
     )),
     // Phones and tablets. Outside .hdr: its frosted backdrop-filter would capture position:fixed.
     h(LiquidBar,{tabs:tabs,active:navId,onSelect:goNav,onSearch:focusSearch}),
-    billCust&&h(BillModal,{cust:billCust,cats,previewBillNo:previewBillNo,upiId:upiId,upiQrText:upiQrText,onClose:function(){setBillId(null);},
+    billCust&&h(BillModal,{cust:billCust,cats,upiId:upiId,upiQrText:upiQrText,onClose:function(){setBillId(null);},
       updateCustomer:updateCustomer,
-      onSavePhone:function(ph){
-        supa.from('mh_customers').update({phone:ph}).eq('id',billCust.id)
-          .then(function(r){if(r.error)showErr(new Error(sbErr(r.error)));else fetchAll();});
-      }
+      onSavePhone:function(ph){updateCustomer(billCust.id,{phone:ph});}
     }),
     appearOpen&&h(AppearanceModal,{onClose:function(){setAppearOpen(false);}})
   );
@@ -1682,13 +1939,13 @@ function LiquidBar(props){
   useEffect(function(){bar.current.select(active,{silent:true});},[active]);
   // The orb only appears on pages that have a search field.
   useEffect(function(){if(bar.current)bar.current.setSearch(!!document.querySelector('.body [data-search]'));});
-  return h('nav',{ref:host,'aria-label':'Main'});
+  return h('nav',{ref:host,'aria-label':t('Main menu')});
 }
 
 // ── ORDERS TAB ─────────────────────────────────────
 function OrdersTab(props){
   var active=props.active,menu=props.menu,cats=props.cats,selId=props.selId,setSelId=props.setSelId;
-  var upsertItem=props.upsertItem,settle=props.settle,delCust=props.delCust,setBillId=props.setBillId,menuErr=props.menuErr||'';
+  var upsertItem=props.upsertItem,settle=props.settle,delCust=props.delCust,setBillId=props.setBillId,menuErr=props.menuErr||'',unsent=props.unsent;
   var _q=useState('');var q=_q[0];var setQ=_q[1];
   var onNew=props.onNew;
   var wide=useWide(1024);
@@ -1696,13 +1953,18 @@ function OrdersTab(props){
   var open=selId?active.find(function(c){return c.id===selId;}):null;
   // key=c.id → switching orders remounts the panel, resetting its local
   // discount/adjustment/reason inputs instead of carrying over stale values.
-  function panel(c){return h(OrderPanel,{key:c.id,wide:wide,cust:c,menu,cats,upsertItem,settle,delCust,setBillId,setDiscount:props.setDiscount,setAdjustment:props.setAdjustment,updateCustomer:props.updateCustomer});}
+  function panel(c){return h(OrderPanel,{key:c.id,popular:props.popular,wide:wide,cust:c,menu,cats,upsertItem,settle,delCust,setBillId,markKot:props.markKot,pullOrder:props.pullOrder,online:props.online,busy:props.busyIds[c.id],setDiscount:props.setDiscount,setAdjustment:props.setAdjustment,updateCustomer:props.updateCustomer});}
+  // On a phone the open table moves to the top, so its menu is not left below the fold.
+  useEffect(function(){
+    var el=!wide&&selId&&document.querySelector('.ccard.sel');
+    if(el)el.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  },[selId]);
   return h('div',null,
     menuErr&&h('div',{className:'msg-err'},menuErr),
     h('div',{className:'tools'},
       onNew&&h('button',{className:'btn btn-a',onClick:onNew},btn('plus','New order')),
       h('input',{'data-search':'',type:'search','aria-label':t('Search customer / room…'),placeholder:t('Search customer / room…'),value:q,onChange:function(e){setQ(e.target.value);}})),
-    active.length===0?h('div',{className:'empty card'},t('No open tables. Tap New order when guests sit down.')):
+    active.length===0?h('div',{className:'empty card'},!props.ready?h('span',{className:'spin'}):t('No open tables. Tap New order when guests sit down.')):
     h('div',{className:'floor'},
       h('div',null,
         list.length===0&&h('div',{className:'empty'},t('No matches.')),
@@ -1713,24 +1975,87 @@ function OrdersTab(props){
               h('span',{className:'tk-room'},c.room),
               n?h('span',{className:'tk-amt'},inr(finalTotal(c))):h('span',{className:'tk-amt none'},t('No items yet')),
               h('span',{className:'tk-who'},c.name+(c.phone?', '+fmtPhone(c.phone):'')),
-              h('span',{className:'tk-when'},(n?plural(n,'item','items')+', ':'')+shortWhen(c.date))),
+              unsent.indexOf(c.id)!==-1&&!props.online?h('span',{className:'tk-when wait'},t('Not sent yet')):h('span',{className:'tk-when'},(n?plural(n,'item','items')+', ':'')+shortWhen(c.date))),
             on&&!wide&&panel(c));
         })),
-      wide&&h('div',{className:'floor-pane'+(open?'':' idle')},open?panel(open):t('Pick a table to see its order.')))
+      wide&&h('div',{className:'floor-pane'+(open?'':' idle')},open?panel(open):h('div',null,t('Pick a table to see its order.'),h('div',{className:'keys'},h('kbd',null,'/'),' '+t('Search'),h('kbd',null,'N'),' '+t('New order')))))
   );
 }
 
+var POPULAR='*popular';
 function OrderPanel(props){
   var cust=props.cust,menu=props.menu,cats=props.cats,upsertItem=props.upsertItem;
   var settle=props.settle,delCust=props.delCust,setBillId=props.setBillId;
   var setDiscount=props.setDiscount,setAdjustment=props.setAdjustment;
   var updateCustomer=props.updateCustomer;
-  var _cat=useState(cats[0]||'');var cat=_cat[0];var setCat=_cat[1];
+  // The list as it was when this order was opened: a dish must not move under a finger.
+  var popIds=useState(props.popular||[])[0];
+  var popular=popIds.map(function(id){return menu.find(function(m){return m.id===id&&m.available!==false;});}).filter(Boolean);
+  if(popular.length<4)popular=null; // too few to be worth a tab
+  var _cat=useState(popular?POPULAR:cats[0]||'');var cat=_cat[0];var setCat=_cat[1];
   var _q=useState('');var q=_q[0];var setQ=_q[1];
-  var _disc=useState(String(cust.discount_pct||''));var disc=_disc[0];var setDisc=_disc[1];
-  var _adj=useState(String(cust.adjustment||''));var adj=_adj[0];var setAdj=_adj[1];
-  var _reason=useState(cust.reason||'');var reason=_reason[0];var setReason=_reason[1];
+  // Only what is being typed lives here; otherwise the fields show the order itself, so a
+  // change from another device is seen, and leaving a field untouched saves nothing.
+  var _typed=useState({});var typed=_typed[0];
+  function type(k,v){_typed[1](function(p){var n=Object.assign({},p);if(v===undefined)delete n[k];else n[k]=v;return n;});}
+  var disc=typed.disc!==undefined?typed.disc:cust.discount_on&&cust.discount_pct?String(cust.discount_pct):'';
+  var adj=typed.adj!==undefined?typed.adj:cust.adjustment_on&&cust.adjustment?String(cust.adjustment):'';
+  var reason=typed.reason!==undefined?typed.reason:cust.reason||'';
+  function saveTyped(k){
+    if(typed[k]===undefined)return;
+    if(k==='disc')setDiscount(cust.id,disc);
+    else if(k==='adj')setAdjustment(cust.id,adj);
+    else if(reason.trim()!==(cust.reason||''))updateCustomer(cust.id,{reason:reason.trim()});
+    type(k);
+  }
+  // The order with the typed amounts in it. The total follows the typing, and nothing on the
+  // screen moves when the field is left, so the next tap lands where it was aimed.
+  var draft=Object.assign({},cust,{discount_on:pctOf(disc)>0,discount_pct:pctOf(disc),adjustment_on:adjOf(adj)!==0,adjustment:adjOf(adj)});
   var _kot=useState(false);var kotOpen=_kot[0];var setKotOpen=_kot[1];
+  // A KOT carries only what the kitchen has not had. The whole order can be printed again,
+  // for a lost ticket or a print that failed; that ticket says it is a repeat.
+  var _kotAll=useState(false);var kotAll=_kotAll[0];var setKotAll=_kotAll[1];
+  var kotFresh=kotNew(cust),kotAgain=kotStarted(cust);
+  var kotCount=kotFresh.reduce(function(s,i){return s+i.qty;},0);
+  var kotItems=kotAll?cust.items:kotFresh;
+  // Another device may have printed since the last refresh, so ask before the first print and
+  // keep asking while the window is open.
+  var _kotOk=useState(false);var kotOk=_kotOk[0];var setKotOk=_kotOk[1];
+  useEffect(function(){
+    if(!kotOpen)return;
+    var on=true,T=0;
+    function ok(){if(on)setKotOk(true);}
+    (function look(){props.pullOrder(cust.id).then(function(){ok();if(on)T=setTimeout(look,2000);});})();
+    var late=setTimeout(ok,3000); // a slow line must not stop the kitchen
+    return function(){on=false;clearTimeout(T);clearTimeout(late);};
+  },[kotOpen]);
+  function openKot(){
+    if(!cust.items.length){oops('No items to send to kitchen.');return;}
+    setKotAll(kotCount===0);setKotOk(false);setKotOpen(true);
+  }
+  var billRef=React.useRef(null),catsRef=React.useRef(null),listRef=React.useRef(null);
+  var twoCol=useWide(1240);
+  // One or the other: the bar over the menu, until Settle, Bill and KOT are on the screen and
+  // clear of the bottom bar.
+  var actsRef=React.useRef(null);
+  var _acts=useState(!window.IntersectionObserver);var actsSeen=_acts[0];
+  useEffect(function(){
+    if(!window.IntersectionObserver)return;
+    var io=new IntersectionObserver(function(e){_acts[1](e[e.length-1].isIntersecting);},{threshold:.98,rootMargin:props.wide?'0px':'0px 0px -72px 0px'});
+    io.observe(actsRef.current);
+    return function(){io.disconnect();};
+  },[props.wide]);
+  function pickCat(c,e){
+    setCat(c);setQ('');
+    if(props.wide)return;
+    var row=catsRef.current,b=e.currentTarget;
+    row.scrollTo({left:b.offsetLeft-(row.clientWidth-b.offsetWidth)/2,behavior:'smooth'});
+    // Far down a long category: show the new one from its first dish.
+    requestAnimationFrame(function(){
+      var up=listRef.current?listRef.current.getBoundingClientRect().top-row.parentNode.getBoundingClientRect().bottom:0;
+      if(up<0)window.scrollBy(0,up);
+    });
+  }
   // Reason is needed (enabled + mandatory) whenever a discount % or a non-zero adjustment is entered.
   // Derived from live input state so it toggles instantly as the user types.
   var reasonNeeded=(Number(disc)||0)>0||(Number(adj)||0)!==0;
@@ -1738,48 +2063,59 @@ function OrderPanel(props){
   // when the box is empty, show only the selected category. Each result row shows
   // its own category chip (mi-pick markup) so cross-category hits are clear.
   var qq=q.trim().toLowerCase();
-  var filtered=menu.filter(function(m){
+  var filtered=!qq&&cat===POPULAR&&popular?popular:menu.filter(function(m){
     if(m.available===false)return false;
     var matchesQ=qq?m.name.toLowerCase().indexOf(qq)!==-1:true;
     if(!matchesQ)return false;
     return qq?true:m.cat===cat;
   });
-  var raw=rawTotal(cust);
-  var dAmt=discountAmt(cust);
-  var aAmt=adjustAmt(cust);
-  var grand=finalTotal(cust);
+  var raw=rawTotal(draft);
+  var dAmt=discountAmt(draft);
+  var aAmt=adjustAmt(draft);
+  var grand=finalTotal(draft);
   function printKOT(){
-    if(!cust.items.length){alert('No items to send to kitchen.');return;}
-    var css='*{box-sizing:border-box}body{font-family:"Courier New","Liberation Mono",Consolas,monospace;font-size:12pt;padding:3mm;max-width:74mm;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-text-size-adjust:none;text-size-adjust:none}h2{text-align:center;font-size:17px;margin:0 0 2px}.sub{text-align:center;font-size:11px;color:#444;margin-bottom:8px;border-bottom:1px dashed #999;padding-bottom:6px}.inf{font-size:12px;margin-bottom:2px}.it{display:flex;justify-content:space-between;font-size:15px;font-weight:bold;padding:5px 0;border-bottom:1px dotted #ccc}.q{min-width:36px;text-align:right}.tm{font-size:9px;color:#777;font-weight:normal}.foot{text-align:center;font-size:10px;color:#777;margin-top:10px}';
-    var rows=cust.items.map(function(i){
+    if(!kotItems.length){oops('Nothing new since the last KOT.');return;}
+    var tag=!kotAgain?'':kotAll?'REPEAT - WHOLE ORDER':'ADDED ITEMS ONLY';
+    var css='*{box-sizing:border-box}body{font-family:"Courier New","Liberation Mono",Consolas,monospace;font-size:12pt;padding:3mm;max-width:74mm;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-text-size-adjust:none;text-size-adjust:none}h2{text-align:center;font-size:17px;margin:0 0 2px}.sub{text-align:center;font-size:11px;color:#444;margin-bottom:8px;border-bottom:1px dashed #999;padding-bottom:6px}.inf{font-size:12px;margin-bottom:2px}.it{display:flex;justify-content:space-between;font-size:15px;font-weight:bold;padding:5px 0;border-bottom:1px dotted #ccc}.q{min-width:36px;text-align:right}.tm{font-size:9px;color:#777;font-weight:normal}.foot{text-align:center;font-size:10px;color:#777;margin-top:10px}.tag{text-align:center;font-size:14px;font-weight:bold;border:2px solid #000;padding:3px;margin-bottom:6px}';
+    var rows=kotItems.map(function(i){
       var tms=itemTimes(i);
       var tStr=tms.length?'<br/><span class="tm">'+escHtml(tms.map(timeOf).join(' · '))+'</span>':'';
       return'<div class="it"><span>'+escHtml(i.name)+tStr+'</span><span class="q">x'+(Number(i.qty)||0)+'</span></div>';
     }).join('');
-    var bodyHtml='<h2>KITCHEN ORDER</h2><div class="sub">Gavthan — KOT</div><div class="inf"><b>'+escHtml(cust.name)+'</b> &nbsp; Room/Table: <b>'+escHtml(cust.room)+'</b></div><div class="inf">'+escHtml(dateOf(cust.date))+' &nbsp; '+escHtml(timeStr())+'</div><hr/>'+rows+'<div class="foot">--- Prepare above items ---</div>';
+    var bodyHtml='<h2>KITCHEN ORDER</h2><div class="sub">Gavthan — KOT</div>'+(tag?'<div class="tag">'+tag+'</div>':'')+'<div class="inf"><b>'+escHtml(cust.name)+'</b> &nbsp; Room/Table: <b>'+escHtml(cust.room)+'</b></div><div class="inf">'+escHtml(dateOf(cust.date))+' &nbsp; '+escHtml(timeStr())+'</div><hr/>'+rows+'<div class="foot">--- Prepare above items ---</div>';
     var title='KOT_'+(cust.name||'').replace(/[^a-zA-Z0-9]/g,'');
     var fullCss='@page{size:80mm auto;margin:3mm}'+css;
-    printInNewWindow(title,fullCss,bodyHtml);
+    if(printInNewWindow(title,fullCss,bodyHtml)===false)return;
+    if(kotCount)props.markKot(cust.id,kotSent(cust));
+    say('Marked as sent to the kitchen. If it did not print, open KOT and pick Whole order.',{ms:6000});
   }
-  return h('div',{className:'op'},
+  return h('div',{className:'op','aria-busy':!!props.busy,inert:props.busy?'':undefined},
     props.wide&&h('div',{className:'op-head',translate:'no'},h('h2',null,cust.room),h('span',null,cust.name+(cust.phone?', '+fmtPhone(cust.phone):''))),
     h('section',{className:'op-pick','aria-label':t('Add items')},
-      h('input',{type:'search','aria-label':t('Search menu…'),placeholder:t('Search menu…'),value:q,onChange:function(e){setQ(e.target.value);}}),
-      h('div',{className:'cats'},cats.map(function(c){var on=!qq&&cat===c;return h('button',{key:c,type:'button',className:on?'on':'','aria-pressed':on,onClick:function(){setCat(c);setQ('');},translate:'no'},catIcon(c,16),c);})),
+      h('input',{type:'search','aria-label':t('Search menu…'),placeholder:t('Search menu…'),value:q,onChange:function(e){setQ(e.target.value);},enterKeyHint:'done',
+        // Enter adds the first dish found, ready for the next name.
+        onKeyDown:function(e){if(e.key==='Enter'&&qq&&filtered[0]){e.preventDefault();upsertItem(cust.id,filtered[0].id,1);e.target.select();}}}),
+      h('div',{className:'cats-bar'},h('div',{className:'cats',ref:catsRef},popular&&h('button',{type:'button',className:!qq&&cat===POPULAR?'on':'','aria-pressed':!qq&&cat===POPULAR,onClick:function(e){pickCat(POPULAR,e);}},ic('trending',16),t('Often ordered')),cats.map(function(c){var on=!qq&&cat===c;return h('button',{key:c,type:'button',className:on?'on':'','aria-pressed':on,onClick:function(e){pickCat(c,e);},translate:'no'},catIcon(c,16),c);}))),
       filtered.length===0?h('div',{className:'empty'},t('No items.')):
-      filtered.map(function(mi){
+      h('div',{ref:listRef},filtered.map(function(mi){
         var inO=cust.items.find(function(i){return i.id===mi.id;});
         return h('div',{key:mi.id,className:'mi-pick'+(inO?' in':''),onClick:function(){upsertItem(cust.id,mi.id,1);}},
-          qq&&h(Chip,{cat:mi.cat}),
+          (qq||cat===POPULAR)&&h(Chip,{cat:mi.cat}),
           h('span',{className:'mi-name',translate:'no'},mi.name),
-          h('span',{className:'mi-price'},'₹'+mi.price),
+          h('span',{className:'mi-price'},inr(mi.price)),
           inO&&h('button',{type:'button',className:'qb','aria-label':t('Remove one')+': '+mi.name,onClick:function(e){e.stopPropagation();upsertItem(cust.id,mi.id,-1);}},'−'),
           inO&&h('span',{className:'qty'},inO.qty),
           h('button',{type:'button',className:'qb qb-add','aria-label':t('Add one')+': '+mi.name,onClick:function(e){e.stopPropagation();upsertItem(cust.id,mi.id,1);}},'+')
         );
-      })
+      })),
+      // One column: the running total and the kitchen ticket stay in reach while the menu scrolls.
+      !twoCol&&cust.items.length>0&&h('div',{className:'op-peek-at'},h('div',{className:'op-peek'+(actsSeen?' off':'')},
+        h('button',{type:'button',className:'op-peek-go','aria-label':t('See order')+', '+plural(itemCount(cust),'item','items')+', '+inr(grand),onClick:function(){
+          billRef.current.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});}},
+          h('span',null,plural(itemCount(cust),'item','items')),h('b',null,inr(grand)),ic('caret',16)),
+        kotCount>0&&h('button',{type:'button',className:'op-peek-kot',onClick:openKot},ic('chef',18),h('span',null,'KOT, '+tf('{n} new',{n:kotCount})))))
     ),
-    h('section',{className:'op-bill','aria-label':t('Current order')},
+    h('section',{ref:billRef,className:'op-bill','aria-label':t('Current order')},
       h('div',{className:'slip'},h('div',{className:'cur-order'},
         h('div',{className:'ttl',style:{margin:0}},t('Current order')),
         cust.items.length===0?h('div',{className:'muted',style:{padding:'12px 0'}},t(props.wide?'Tap an item to start this order.':'Tap an item above to start this order.')):
@@ -1801,47 +2137,51 @@ function OrderPanel(props){
         }),
         // Working breakdown (staff screen only)
         cust.items.length>0&&grand!==raw&&h('div',{className:'sum',style:{paddingTop:8}},h('span',null,t('Subtotal')),h('span',null,inr(raw))),
-        cust.items.length>0&&dAmt>0&&h('div',{className:'sum off'},h('span',null,t('Discount')+' ('+cust.discount_pct+'%)'),h('span',null,'−'+inr(dAmt))),
-        cust.items.length>0&&cust.adjustment_on&&aAmt!==0&&h('div',{className:'sum '+(aAmt<0?'off':'add')},h('span',null,t('Adjustment')),h('span',null,(aAmt>0?'+':'−')+inr(Math.abs(aAmt)))),
+        cust.items.length>0&&dAmt>0&&h('div',{className:'sum off'},h('span',null,t('Discount')+' ('+draft.discount_pct+'%)'),h('span',null,'−'+inr(dAmt))),
+        cust.items.length>0&&aAmt!==0&&h('div',{className:'sum '+(aAmt<0?'off':'add')},h('span',null,t('Adjustment')),h('span',null,(aAmt>0?'+':'−')+inr(Math.abs(aAmt)))),
         cust.items.length>0&&h('div',{className:'sum tot'},h('span',null,t('Total')),h('span',null,inr(grand)))
       )),
       // Discount % and Adjustment are value-driven (no checkbox). Any non-zero value applies.
       h('div',{className:'op-adj'},
         h('label',null,h('span',{className:'lbl'},t('Discount')+' %'),
           h('input',{type:'number',inputMode:'decimal',value:disc,placeholder:'0',min:0,max:100,
-            onChange:function(e){setDisc(e.target.value);},
-            onBlur:function(){setDiscount(cust.id,disc);},
-            onKeyDown:function(e){if(e.key==='Enter')setDiscount(cust.id,disc);}})),
+            onChange:function(e){type('disc',e.target.value);},
+            onBlur:function(){saveTyped('disc');},
+            onKeyDown:function(e){if(e.key==='Enter')saveTyped('disc');}})),
         h('label',null,h('span',{className:'lbl'},t('Adjustment')+' ₹'),
           h('input',{type:'number',value:adj,placeholder:'0',
-            onChange:function(e){setAdj(e.target.value);},
-            onBlur:function(){setAdjustment(cust.id,adj);},
-            onKeyDown:function(e){if(e.key==='Enter')setAdjustment(cust.id,adj);}}))
+            onChange:function(e){type('adj',e.target.value);},
+            onBlur:function(){saveTyped('adj');},
+            onKeyDown:function(e){if(e.key==='Enter')saveTyped('adj');}}))
       ),
       h('div',{className:'hint'},t('Adjustment: 50 adds ₹50 to the bill, -50 takes ₹50 off.')),
       // Reason: mandatory when a discount/adjustment value is entered, hidden when there is none.
       (reasonNeeded||reason)&&h('label',{className:'op-why'},
         h('span',{className:'lbl'},t('Reason')+' ',reasonNeeded&&!reason.trim()&&h('span',{className:'need'},t('Required'))),
         h('input',{value:reason,disabled:!reasonNeeded,placeholder:t('Why is the bill changed?'),
-          onChange:function(e){setReason(e.target.value);},
-          onBlur:function(){if(updateCustomer)updateCustomer(cust.id,{reason:reason.trim()});},
-          onKeyDown:function(e){if(e.key==='Enter'&&updateCustomer)updateCustomer(cust.id,{reason:reason.trim()});}})),
-      h('div',{className:'op-acts'},
-        h('button',{type:'button',className:'btn btn-g settle',onClick:function(){settle(cust.id);}},ic('check'),h('span',null,t('Settle')+(cust.items.length?' '+inr(grand):''))),
+          onChange:function(e){type('reason',e.target.value);},
+          onBlur:function(){saveTyped('reason');},
+          onKeyDown:function(e){if(e.key==='Enter')saveTyped('reason');}})),
+      h('div',{className:'op-acts'+(!twoCol&&cust.items.length>0&&!actsSeen?' off':''),ref:actsRef},
+        h('button',{type:'button',className:'btn btn-g settle',disabled:!!props.busy,onClick:function(){settle(cust.id);}},props.busy?h('span',{className:'spin'}):ic('check'),h('span',{role:props.busy?'status':null},props.busy?t(props.busy==='delete'?'Deleting…':'Settling…'):t('Settle')+(cust.items.length?' '+inr(grand):''))),
         h('button',{type:'button',className:'btn',onClick:function(){setBillId(cust.id);}},btn('receipt','Bill')),
-        h('button',{type:'button',className:'btn',translate:'no',onClick:function(){if(!cust.items.length){alert('No items to send to kitchen.');return;}setKotOpen(true);}},btn('chef','KOT')),
+        h('button',{type:'button',className:'btn',translate:'no',onClick:openKot},btn('chef','KOT'),kotCount>0&&h('span',{className:'kot-new'},tf('{n} new',{n:kotCount}))),
         ib('trash','Delete',function(){delCust(cust.id);},'del')
       )
     ),
     // KOT confirmation modal (mirrors the Bill button's modal workflow): preview
     // the kitchen ticket, then Print or Cancel — no direct-to-printer send.
-    kotOpen&&h('div',{className:'ovl',onClick:function(){setKotOpen(false);}},
-      h('div',{className:'modal',role:'dialog','aria-modal':'true',style:{maxWidth:400},onClick:function(e){e.stopPropagation();}},
+    kotOpen&&h(Modal,{onClose:function(){setKotOpen(false);},label:t('Kitchen Order (KOT)'),style:{maxWidth:400}},
         h('div',{className:'mhdr'},
           h('span',{className:'mhdr-t'},t('Kitchen Order (KOT)')),
           ib('x','Close',function(){setKotOpen(false);})
         ),
         h('div',{className:'mbody'},
+          kotAgain&&(kotCount>0||!kotAll)&&h('div',{className:'seg kot-seg'},[[false,'New items'],[true,'Whole order']].map(function(o){
+            return h('button',{key:o[1],type:'button',className:'seg-b'+(kotAll===o[0]?' on':''),'aria-pressed':kotAll===o[0],onClick:function(){setKotAll(o[0]);}},t(o[1]));
+          })),
+          kotCount===0&&h('div',{className:'hint'},t(kotAll?'Nothing new since the last KOT.':'Another device has just printed these items.')+(kotAll?' '+t('Printing sends the whole order again, marked as a repeat.'):'')),
+          kotCount>0&&!props.online&&h('div',{className:'hint'},t('No connection, so another device may already have printed these. Ask before you print.')),
           // Actual kitchen-ticket preview (item names + every add-time + count) —
           // the real KOT content, not a copy of the order panel. translate:'no' keeps
           // it exactly as entered (names + the ticket format) like the printed KOT.
@@ -1849,7 +2189,7 @@ function OrderPanel(props){
             h('div',{className:'kot-room'},cust.room||'—'),
             h('div',null,cust.name||'—'),
             h('div',{className:'kot-when muted'},dateOf(cust.date)+', '+timeStr()),
-            cust.items.map(function(it){
+            kotItems.map(function(it){
               var tms=itemTimes(it);
               return h('div',{key:it.id,className:'kot-li'},
                 h('div',{className:'kot-n'},
@@ -1862,10 +2202,9 @@ function OrderPanel(props){
           )),
           h('div',{className:'two'},
             h('button',{className:'btn',onClick:function(){setKotOpen(false);}},t('Cancel')),
-            h('button',{className:'btn btn-a',onClick:function(){setKotOpen(false);printKOT();}},btn('printer','Print'))
+            h('button',{className:'btn btn-a',disabled:!kotOk||!kotItems.length,onClick:function(){setKotOpen(false);printKOT();}},kotOk?btn('printer',kotAll&&kotAgain?'Print again':'Print'):[h('span',{key:'s',className:'spin'}),h('span',{key:'t'},t('Checking…'))])
           )
         )
-      )
     )
   );
 }
@@ -1877,7 +2216,8 @@ function NewTab(props){
   var _name=useState('Cust '+(todayCnt+1));var name=_name[0];var setName=_name[1];
   var _room=useState('');var room=_room[0];var setRoom=_room[1];
   var _phone=useState('');var phone=_phone[0];var setPhone=_phone[1];
-  var _msg=useState('');var msg=_msg[0];var setMsg=_msg[1];
+  var _msg=useState('');var msg=_msg[0];var _good=useState(false);var good=_good[0];
+  function setMsg(s,ok){_msg[1](s);_good[1](!!ok);}
   var _busy=useState(false);var busy=_busy[0];var setBusy=_busy[1];
   var _search=useState('');var search=_search[0];var setSearch=_search[1];
   // Bill date — default today, allow up to 15 days back
@@ -1885,7 +2225,7 @@ function NewTab(props){
   var todayYMD=ymd(new Date());
   var minYMD=ymd(new Date(Date.now()-15*86400000));
   var _date=useState(todayYMD);var billDate=_date[0];var setBillDate=_date[1];
-  useEffect(function(){setName('Cust '+(todayCnt+1));},[todayCnt]);
+  useEffect(function(){setName(function(p){return /^(Cust \d+)?$/.test(p)?'Cust '+(todayCnt+1):p;});},[todayCnt]);
 
   // Deduplicate past customers by name+phone
   var pastCustomers=[];var seen={};
@@ -1900,13 +2240,13 @@ function NewTab(props){
 
   function pickCustomer(c){
     setName(c.name);setPhone(c.phone||'');setSearch('');
-    setMsg('✓ Loaded repeat customer. Enter room number to continue.');
+    setMsg(t('Name and phone filled in. Now the room or table.'),true);
     setTimeout(function(){setMsg('');},3000);
   }
 
   function pickFromContacts(){
     if(!navigator.contacts||!navigator.contacts.select){
-      alert('Contact picker not supported on this device. Use Chrome on Android for this feature, or enter the number manually.');
+      oops('Contact picker not supported on this device. Use Chrome on Android for this feature, or enter the number manually.');
       return;
     }
     navigator.contacts.select(['name','tel'],{multiple:false}).then(function(cs){
@@ -1915,20 +2255,20 @@ function NewTab(props){
       var tel=c.tel&&c.tel[0]&&c.tel[0].replace(/\D/g,'');
       if(tel){setPhone(tel.slice(-10));}
       if(c.name&&c.name[0]&&(name.indexOf('Cust ')===0)){setName(c.name[0]);}
-    }).catch(function(e){alert('Contact picker error: '+e.message);});
+    }).catch(function(e){oops(tf('Error: {e}',{e:e.message}));});
   }
 
   function submit(){
     if(busy)return; // guard against double-submit creating duplicate customers
-    if(!name.trim()||!room.trim()){setMsg('Name and room required.');return;}
+    if(!name.trim()||!room.trim()){setMsg(t('Fill in the name and the room or table.'));return;}
     var ph=normPhone(phone);
     if(ph && ph.length!==10){
-      setMsg('Phone must be a 10-digit mobile number (or leave empty).');return;
+      setMsg(t('The phone number needs 10 digits. You can also leave it empty.'));return;
     }
     // Validate the bill date is within the allowed window (admin only — staff is locked)
     if(admin&&billDate!==todayYMD){
       if(billDate<minYMD||billDate>todayYMD){
-        setMsg('Bill date must be between '+minYMD+' and '+todayYMD+'.');
+        setMsg(tf('Pick a bill date from {a} to {b}.',{a:minYMD,b:todayYMD}));
         setBillDate(todayYMD);return;
       }
     }
@@ -1946,10 +2286,10 @@ function NewTab(props){
     setBusy(true);setMsg('');
     Promise.resolve(addCust(name.trim(),room.trim(),ph,dateISO))
       .then(function(){
-        setRoom('');setPhone('');setBillDate(todayYMD);setMsg('Customer added!');
+        setRoom('');setPhone('');setBillDate(todayYMD);setMsg(t('Order started.'),true);
         setTimeout(function(){setMsg('');},3000);
       },function(){
-        setMsg('Could not save — check your connection and try again.');
+        setMsg(t('Could not save. Check the connection and try again.'));
       })
       .then(function(){setBusy(false);},function(){setBusy(false);});
   }
@@ -1966,7 +2306,7 @@ function NewTab(props){
         matches.map(function(c){
           return h('button',{key:c.id,type:'button',className:'past',onClick:function(){pickCustomer(c);}},
             h('b',null,c.name),
-            h('span',null,(c.phone?fmtPhone(c.phone)+', ':'')+'last here '+fmtDT(c.date))
+            h('span',null,(c.phone?fmtPhone(c.phone)+', ':'')+tf('last here {when}',{when:fmtDT(c.date)}))
           );
         })
       ),
@@ -1977,19 +2317,19 @@ function NewTab(props){
       h('div',{className:'hint'},t("Today's customers")+': '+todayCnt),
       h('div',{className:'fld'},
         h('span',{className:'lbl'},t('Name')),
-        h('input',{value:name,onChange:function(e){setName(e.target.value);},'aria-label':t('Name'),placeholder:'Customer name',onKeyDown:function(e){if(e.key==='Enter')submit();}})
+        h('input',{value:name,onChange:function(e){setName(e.target.value);},'aria-label':t('Name'),placeholder:t('Customer name'),onKeyDown:function(e){if(e.key==='Enter')submit();}})
       ),
       h('div',{className:'fld'},
         h('span',{className:'lbl'},t('Room or table')),
-        h('input',{value:room,onChange:function(e){setRoom(e.target.value);},'aria-label':t('Room or table'),placeholder:'Room 5 or Table 3',onKeyDown:function(e){if(e.key==='Enter')submit();}})
+        h('input',{value:room,onChange:function(e){setRoom(e.target.value);},'aria-label':t('Room or table'),placeholder:t('Room 5 or Table 3'),onKeyDown:function(e){if(e.key==='Enter')submit();}})
       ),
       h('div',{className:'fld'},
         h('span',{className:'lbl'},t('Phone (optional)')),
         h('div',{className:'row',style:{gap:4}},
-          h('input',{value:phone,onChange:function(e){setPhone(e.target.value);},'aria-label':t('Phone'),type:'tel',placeholder:'10 digits',onKeyDown:function(e){if(e.key==='Enter')submit();},style:{flex:1}}),
+          h('input',{value:phone,onChange:function(e){setPhone(e.target.value);},'aria-label':t('Phone'),type:'tel',placeholder:t('10 digits'),onKeyDown:function(e){if(e.key==='Enter')submit();},style:{flex:1}}),
           hasContacts&&ib('smartphone','Pick from phone contacts',pickFromContacts)
         ),
-        !hasContacts&&h('div',{className:'hint'},'Chrome on Android can fill this from your contacts.')
+        !hasContacts&&h('div',{className:'hint'},t('Chrome on Android can fill this from your contacts.'))
       ),
       h('div',{className:'fld'},
         h('span',{className:'lbl'},t('Bill date')),
@@ -2000,18 +2340,18 @@ function NewTab(props){
                   var v=e.target.value||todayYMD;
                   // Hard-clamp — browsers' native min/max are advisory; typed/pasted dates can escape them
                   if(v>todayYMD) v=todayYMD;
-                  else if(v<minYMD){setMsg('Backdated bills are limited to the past 15 days.');v=minYMD;setTimeout(function(){setMsg('');},3000);}
+                  else if(v<minYMD){setMsg(t('A bill can be dated back 15 days at most.'));v=minYMD;setTimeout(function(){setMsg('');},3000);}
                   setBillDate(v);
                 }}),
-              billDate!==todayYMD&&h('div',{className:'say bad'},'Backdated bill: '+billDate)
+              billDate!==todayYMD&&h('div',{className:'say bad'},tf('This bill will be dated {d}.',{d:billDate}))
             )
           : h('div',null,
               h('input',{type:'date',value:todayYMD,disabled:true}),
-              h('div',{className:'hint'},'Only an admin can change the bill date.')
+              h('div',{className:'hint'},t('Only an admin can change the bill date.'))
             )
       ),
       h('button',{className:'btn btn-a',style:{width:'100%'},onClick:submit,disabled:busy},busy&&h('span',{className:'spin'}),t('Start order')),
-      msg&&h('div',{className:'say '+(msg.indexOf('!')!==-1||msg.indexOf('✓')!==-1?'ok':'bad'),role:'status'},msg)
+      msg&&h('div',{className:'say '+(good?'ok':'bad'),role:'status'},msg)
     )
   ));
 }
@@ -2021,7 +2361,7 @@ function Pager(props){
   var page=props.page,total=props.total,go=props.go,nums=[];
   var shown=Math.min(7,total),start=Math.max(0,Math.min(page-3,total-shown));
   for(var p=start;p<start+shown;p++)nums.push(p);
-  return h('nav',{className:'pager','aria-label':'Pages'},
+  return h('nav',{className:'pager','aria-label':t('Pages')},
     h('button',{className:'btn xs',onClick:function(){go(Math.max(0,page-1));},disabled:page<=0},btn('left','Prev')),
     // Page numbers stay on ONE row; overflow scrolls horizontally instead of wrapping.
     h('div',{className:'pager-n'},nums.map(function(p){
@@ -2103,8 +2443,8 @@ function HistoryTab(props){
   var safePage=Math.min(page,totalPages-1);
   var pageItems=shown.slice(safePage*PAGE_SIZE,(safePage+1)*PAGE_SIZE);
 
-  function exportCSV(){
-    if(typeof XLSX==='undefined'){alert('Excel library not loaded. Check your internet connection and reload.');return;}
+  function exportCSV(){lib.xlsx().then(writeSheet).catch(libFail);}
+  function writeSheet(XLSX){
     // ── 1) Build filter-parameters block (top-left of the sheet) ──
     var modeLabel='All time';
     if(filterMode==='month') modeLabel='Month: '+monthNames[Number(selMonth)-1]+' '+selYear;
@@ -2199,7 +2539,7 @@ function HistoryTab(props){
         h('div',{className:'ttl',style:{margin:0}},t('Billing History')),
         h('div',{className:'row'},
           hasFilter&&h('button',{className:'btn xs',onClick:function(){setSearchName('');setDateFrom('');setDateTo('');setSelStaff('all');setFilterMode('date');}},btn('x','Clear')),
-          shown.length>0&&h('button',{className:'btn xs',onClick:exportCSV,title:'Download these bills as Excel (.xlsx)'},btn('download','Export Excel'))
+          shown.length>0&&h('button',{className:'btn xs',onClick:exportCSV,title:t('Export Excel')},btn('download','Export Excel'))
         )
       ),
       h('div',{className:'filters'},
@@ -2207,15 +2547,15 @@ function HistoryTab(props){
           return h('button',{key:m,type:'button',className:'seg-b'+(filterMode===m?' on':''),'aria-pressed':filterMode===m,onClick:function(){setFilterMode(m);}},t({date:'By Date',month:'By Month',year:'By Year'}[m]));
         })),
         h('div',{className:'span'},
-          filterMode==='date'&&h('input',{type:'date','aria-label':'From date',value:dateFrom,onChange:function(e){setDateFrom(e.target.value);}}),
+          filterMode==='date'&&h('input',{type:'date','aria-label':t('From date'),value:dateFrom,onChange:function(e){setDateFrom(e.target.value);}}),
           filterMode==='date'&&h('span',{className:'muted'},t('to')),
-          filterMode==='date'&&h('input',{type:'date','aria-label':'To date',value:dateTo,onChange:function(e){setDateTo(e.target.value);}}),
-          filterMode==='month'&&h('select',{value:selMonth,'aria-label':'Month',onChange:function(e){setSelMonth(e.target.value);}},
+          filterMode==='date'&&h('input',{type:'date','aria-label':t('To date'),value:dateTo,onChange:function(e){setDateTo(e.target.value);}}),
+          filterMode==='month'&&h('select',{value:selMonth,'aria-label':t('Month'),onChange:function(e){setSelMonth(e.target.value);}},
             months.map(function(m,i){return h('option',{key:m,value:m},monthNames[i]);})),
-          filterMode!=='date'&&h('select',{value:selYear,'aria-label':'Year',onChange:function(e){setSelYear(e.target.value);}},
+          filterMode!=='date'&&h('select',{value:selYear,'aria-label':t('Year'),onChange:function(e){setSelYear(e.target.value);}},
             years.map(function(y){return h('option',{key:y,value:y},y);}))),
         h('input',{'data-search':'',type:'search','aria-label':t('Search customer / room…'),placeholder:t('Search customer / room…'),value:searchName,onChange:function(e){setSearchName(e.target.value);}}),
-        staffList.length>0&&h('select',{value:selStaff,'aria-label':'Staff',onChange:function(e){setSelStaff(e.target.value);}},
+        staffList.length>0&&h('select',{value:selStaff,'aria-label':t('Staff'),onChange:function(e){setSelStaff(e.target.value);}},
           h('option',{value:'all'},t('All staff')),
           staffList.map(function(u){return h('option',{key:u.id,value:u.email},initCap(u.display_name||u.email.split('@')[0]));})
         )
@@ -2253,19 +2593,22 @@ function MenuTab(props){
   var catListRef=useRef(null);
   var itemListRef=useRef(null);
 
-  function doAddCat(){var n=newCat.trim();if(!n)return;if(cats.indexOf(n)!==-1){alert('Already exists.');return;}saveCats(cats.concat([n]),null,null);setSelCat(n);setNewCat('');}
-  function doSaveCat(){var n=editCatVal.trim();if(!n){alert('Name required.');return;}saveCats(cats.map(function(c){return c===editCatId?n:c;}),editCatId,n);if(selCat===editCatId)setSelCat(n);setEditCatId(null);}
-  function doDelCat(cat){if(!confirm('Delete "'+cat+'"?'))return;saveCats(cats.filter(function(c){return c!==cat;}),cat,null);var rem=cats.filter(function(c){return c!==cat;});setSelCat(rem[0]||'');if(editCatId===cat)setEditCatId(null);}
-  function doAddItem(){var n=newN.trim();var p=parseInt(newP);if(!n){alert('Name required.');return;}if(isNaN(p)||p<0){alert('Valid price required.');return;}addMenuItem(selCat,n,p);setNewN('');setNewP('');}
-  function doSaveItem(){var n=editN.trim();var p=parseInt(editP);if(!n||isNaN(p)||p<0){alert('Valid name and price.');return;}updateMenuItem(editId,n,p);setEditId(null);}
+  function doAddCat(){var n=newCat.trim();if(!n)return;if(cats.indexOf(n)!==-1){oops('Already exists.');return;}saveCats(cats.concat([n]),null,null);setSelCat(n);setNewCat('');}
+  function doSaveCat(){var n=editCatVal.trim();if(!n){oops('Name required.');return;}saveCats(cats.map(function(c){return c===editCatId?n:c;}),editCatId,n);if(selCat===editCatId)setSelCat(n);setEditCatId(null);}
+  function doDelCat(cat){var n=menu.filter(function(m){return m.cat===cat;}).length;
+    ask({title:tf('Delete {what}?',{what:cat}),body:n?tf('This also deletes its {n}. Old bills keep their items.',{n:plural(n,'dish','dishes')}):'',danger:true,ok:'Delete'}).then(function(yes){if(!yes)return;saveCats(cats.filter(function(c){return c!==cat;}),cat,null);var rem=cats.filter(function(c){return c!==cat;});setSelCat(rem[0]||'');if(editCatId===cat)setEditCatId(null);});}
+  function doAddItem(){var n=newN.trim();var p=parseInt(newP);if(!n){oops('Name required.');return;}if(isNaN(p)||p<0){oops('Valid price required.');return;}addMenuItem(selCat,n,p);setNewN('');setNewP('');}
+  function doSaveItem(){var n=editN.trim();var p=parseInt(editP);if(!n||isNaN(p)||p<0){oops('Valid name and price.');return;}updateMenuItem(editId,n,p);setEditId(null);}
   var selItems=menu.filter(function(m){return m.cat===selCat;});
 
   // ── Drag-and-drop wiring (SortableJS — works on mobile touch out of the box) ──
   // handle:'.dh' restricts drag activation to the grip icon. filter+preventOnFilter:false ensures
   // taps on inputs/buttons inside rows pass through to React (otherwise Sortable swallows them).
   useEffect(function(){
-    if(typeof Sortable==='undefined'||!catListRef.current)return;
-    var s=Sortable.create(catListRef.current,{
+    var s=null,over=false;
+    lib.sortable().then(function(Sortable){
+    if(over||!catListRef.current)return;
+    s=Sortable.create(catListRef.current,{
       animation:150,
       handle:'.dh',
       draggable:'[data-cat]',
@@ -2281,12 +2624,15 @@ function MenuTab(props){
         if(valid.length===cats.length) saveCats(valid,null,null);
       }
     });
-    return function(){try{s.destroy();}catch(e){}};
+    }).catch(function(e){console.error('[drag]',e);});
+    return function(){over=true;try{if(s)s.destroy();}catch(e){}};
   },[cats.join('|')]);
 
   useEffect(function(){
-    if(typeof Sortable==='undefined'||!itemListRef.current||!reorderItems)return;
-    var s=Sortable.create(itemListRef.current,{
+    var s=null,over=false;
+    lib.sortable().then(function(Sortable){
+    if(over||!itemListRef.current)return;
+    s=Sortable.create(itemListRef.current,{
       animation:150,
       handle:'.dh',
       draggable:'[data-itemid]',
@@ -2300,7 +2646,8 @@ function MenuTab(props){
         if(ids.length) reorderItems(ids);
       }
     });
-    return function(){try{s.destroy();}catch(e){}};
+    }).catch(function(e){console.error('[drag]',e);});
+    return function(){over=true;try{if(s)s.destroy();}catch(e){}};
   },[selCat,selItems.map(function(i){return i.id;}).join('|')]);
 
   return h('div',null,h('div',{className:'duo'},
@@ -2313,7 +2660,7 @@ function MenuTab(props){
       h('div',{ref:catListRef},cats.map(function(cat){
         var cnt=menu.filter(function(m){return m.cat===cat;}).length;
         if(editCatId===cat)return h('div',{key:cat,'data-cat':cat},h('div',{className:'editrow'},
-          h('input',{value:editCatVal,'aria-label':'Category name',onChange:function(e){setEditCatVal(e.target.value);},autoFocus:true,onKeyDown:function(e){if(e.key==='Enter')doSaveCat();if(e.key==='Escape')setEditCatId(null);}}),
+          h('input',{value:editCatVal,'aria-label':t('Category name'),onChange:function(e){setEditCatVal(e.target.value);},autoFocus:true,onKeyDown:function(e){if(e.key==='Enter')doSaveCat();if(e.key==='Escape')setEditCatId(null);}}),
           h('button',{className:'btn btn-a',onClick:doSaveCat},t('Save')),
           h('button',{className:'btn',onClick:function(){setEditCatId(null);}},t('Cancel'))
         ));
@@ -2341,7 +2688,7 @@ function MenuTab(props){
       h('div',{ref:itemListRef},
         selItems.map(function(it){
           if(editId===it.id)return h('div',{key:it.id,'data-itemid':it.id,className:'editrow'},
-            h('input',{value:editN,'aria-label':'Item name',onChange:function(e){setEditN(e.target.value);},autoFocus:true,onKeyDown:function(e){if(e.key==='Enter')doSaveItem();}}),
+            h('input',{value:editN,'aria-label':t('Item name'),onChange:function(e){setEditN(e.target.value);},autoFocus:true,onKeyDown:function(e){if(e.key==='Enter')doSaveItem();}}),
             h('input',{className:'price',value:editP,'aria-label':t('Price'),type:'number',min:0,onChange:function(e){setEditP(e.target.value);}}),
             h('button',{className:'btn btn-a',onClick:doSaveItem},t('Save')),
             h('button',{className:'btn',onClick:function(){setEditId(null);}},t('Cancel'))
@@ -2350,7 +2697,7 @@ function MenuTab(props){
           return h('div',{key:it.id,'data-itemid':it.id,className:'menu-li'+(avail?'':' out')},
             h('span',{className:'dh',title:t('Drag to reorder'),onClick:function(e){e.stopPropagation();}},ic('grip')),
             h('span',{className:'menu-name',translate:'no'},it.name,!avail&&h('small',null,t('Out of stock'))),
-            h('span',{className:'menu-p'},'₹'+it.price),
+            h('span',{className:'menu-p'},inr(it.price)),
             h('button',{className:'btn xs',onClick:function(){toggleMenuAvail(it.id,!avail);}},t(avail?'Mark out':'Back in')),
             h('span',{className:'acts'},
               ib('pencil','Edit',function(){setEditId(it.id);setEditN(it.name);setEditP(''+it.price);}),
@@ -2431,7 +2778,7 @@ function CustomersTab(props){
       h('div',{className:'hint'},t('One row per name, with everything they have spent. Orders without a name are counted together as walk-ins.')),
       h('div',{className:'tools by'},
         h('input',{'data-search':'',type:'search','aria-label':t('Search by name or phone…'),placeholder:t('Search by name or phone…'),value:q,onChange:function(e){setQ(e.target.value);}}),
-        h('select',{className:'sortby',value:sortBy,onChange:function(e){setSortBy(e.target.value);},'aria-label':'Sort customers'},
+        h('select',{className:'sortby',value:sortBy,onChange:function(e){setSortBy(e.target.value);},'aria-label':t('Sort customers')},
           h('option',{value:'recent'},t('Latest visit first')),
           h('option',{value:'rev-desc'},t('Highest spend first')),
           h('option',{value:'rev-asc'},t('Lowest spend first'))
@@ -2443,8 +2790,8 @@ function CustomersTab(props){
           h('div',{className:'led-who',translate:'no'},r.name),
           h('div',{className:'led-ref'},
             r.phone&&h('span',null,fmtPhone(r.phone)),
-            h('span',null,r.visits+' visit'+(r.visits!==1?'s':'')+' ('+r.settled+' settled)'),
-            h('span',null,'last '+fmtDT(r.lastVisit))),
+            h('span',null,plural(r.visits,'visit','visits')+' ('+tf('{n} settled',{n:r.settled})+')'),
+            h('span',null,tf('last here {when}',{when:fmtDT(r.lastVisit)}))),
           h('div',{className:'led-amt'},inr(r.totalSpent))
         );
       }),
@@ -2470,8 +2817,8 @@ function UsersTab(props){
   // Defense-in-depth: refuse to render if the caller isn't a seeded super-admin
   if(!props.superAdmin||!isAdminEmail(props.currentEmail)){
     return h('div',{className:'card'},
-      h('div',{className:'ttl'},'Access Denied'),
-      h('div',{className:'muted',style:{fontSize:13}},'These settings are restricted to the seeded admin(s) listed in GH_ADMINS.')
+      h('div',{className:'ttl'},t('Not for this account')),
+      h('div',{className:'muted',style:{fontSize:13}},t('Only the owner account can open these settings.'))
     );
   }
   var users=props.users,currentUid=props.currentUid,addUser=props.addUser;
@@ -2495,7 +2842,11 @@ function UsersTab(props){
   },[]);
   function doRestoreFile(e){
     var f=e.target.files&&e.target.files[0];if(!f)return;
-    if(!confirm('Restoring will OVERWRITE current data with the backup file contents. Continue?')){e.target.value='';return;}
+    e.target.value='';
+    ask({title:'Restore this backup?',body:tf('{file} replaces the menu, categories, settings and orders that are in it. This cannot be undone. Download a backup first.',{file:f.name}),danger:true,ok:'Restore'})
+      .then(function(yes){if(yes)readBackup(f);});
+  }
+  function readBackup(f){
     var rd=new FileReader();
     rd.onload=function(){
       try{
@@ -2504,16 +2855,18 @@ function UsersTab(props){
         restoreFromBackup(dump,setRestoreMsg).then(function(){setRestoreMsg('✓ Restore complete.');}).catch(function(er){setRestoreMsg('Error: '+er.message);});
       }catch(er){setRestoreMsg('Invalid JSON file: '+er.message);}
     };
-    rd.readAsText(f);e.target.value='';
+    rd.readAsText(f);
   }
   function driveConnect(){
     setDriveMsg('Connecting to Google Drive…');
     Drive.authorize().then(function(){setDriveAuth(true);setDriveMsg('✓ Connected to Drive.');}).catch(function(e){setDriveMsg('Error: '+e.message);});
   }
   function driveDisconnect(){
-    if(!confirm('Disconnect Google Drive? This removes the stored refresh token from the server — all devices will need to reconnect.'))return;
-    setDriveMsg('Disconnecting…');
-    Drive.disconnect().then(function(){setDriveAuth(false);setDriveFiles(null);setDriveMsg('Disconnected.');});
+    ask({title:'Disconnect Google Drive?',body:'Automatic backups stop on every device until someone connects again.',danger:true,ok:'Disconnect'}).then(function(yes){
+      if(!yes)return;
+      setDriveMsg('Disconnecting…');
+      return Drive.disconnect().then(function(){setDriveAuth(false);setDriveFiles(null);setDriveMsg('Disconnected.');});
+    }).catch(function(e){setDriveMsg('Error: '+e.message);});
   }
   function driveBackupNow(){
     setDriveMsg('Backing up to Drive…');
@@ -2526,20 +2879,23 @@ function UsersTab(props){
     Drive.list().then(function(fs){setDriveFiles(fs);setDriveMsg(fs.length+' backup'+(fs.length!==1?'s':'')+' found.');}).catch(function(e){setDriveMsg('Error: '+e.message);});
   }
   function driveRestore(file){
-    if(!confirm('Restore from "'+file.name+'"?\nThis OVERWRITES current data.'))return;
+    ask({title:'Restore this backup?',body:tf('{file} replaces the menu, categories, settings and orders that are in it. This cannot be undone. Download a backup first.',{file:file.name}),danger:true,ok:'Restore'}).then(function(yes){
+    if(!yes)return;
     setDriveMsg('Downloading and restoring…');
-    Drive.download(file.id).then(function(dump){return restoreFromBackup(dump,setDriveMsg);}).then(function(){setDriveMsg('✓ Restored from '+file.name);}).catch(function(e){setDriveMsg('Error: '+e.message);});
+    return Drive.download(file.id).then(function(dump){return restoreFromBackup(dump,setDriveMsg);}).then(function(){setDriveMsg('✓ Restored from '+file.name);});}).catch(function(e){setDriveMsg('Error: '+e.message);});
   }
   function driveDeleteFile(file){
-    if(!confirm('Permanently delete "'+file.name+'" from Google Drive?\nThis cannot be undone.'))return;
+    ask({title:'Delete this backup?',body:tf('{file} is removed from Google Drive for good.',{file:file.name}),danger:true,ok:'Delete'}).then(function(yes){
+    if(!yes)return;
     setDriveMsg('Deleting…');
-    Drive.deleteFile(file.id).then(function(){setDriveMsg('✓ Deleted '+file.name);driveListBackups();}).catch(function(e){setDriveMsg('Error: '+e.message);});
+    return Drive.deleteFile(file.id).then(function(){setDriveMsg('✓ Deleted '+file.name);driveListBackups();});}).catch(function(e){setDriveMsg('Error: '+e.message);});
   }
   function driveDeleteAll(){
-    if(!confirm('DELETE ALL Drive backups? This permanently removes every backup file. Cannot be undone.'))return;
-    if(!confirm('Are you absolutely sure? Click OK to delete all backups.'))return;
+    askFor({title:'Delete every Drive backup?',body:'All backup files are removed for good. If the database is ever lost, there is nothing left to restore from.',danger:true,ok:'Delete all',
+      label:'Type DELETE to confirm',check:function(v){return v.trim().toUpperCase()==='DELETE'?'':'Type DELETE to confirm.';}}).then(function(v){
+    if(v===null)return;
     setDriveMsg('Deleting all backups…');
-    Drive.deleteAll().then(function(r){setDriveMsg('✓ Deleted '+r.deleted+' of '+(r.total||r.deleted)+' backups.');driveListBackups();}).catch(function(e){setDriveMsg('Error: '+e.message);});
+    return Drive.deleteAll().then(function(r){setDriveMsg('✓ Deleted '+r.deleted+' of '+(r.total||r.deleted)+' backups.');driveListBackups();});}).catch(function(e){setDriveMsg('Error: '+e.message);});
   }
   var _to=useState(String(sessionTimeout||30));var toVal=_to[0];var setToVal=_to[1];
   var _open=useState(null);var openId=_open[0];var setOpenId=_open[1];
@@ -2572,8 +2928,8 @@ function UsersTab(props){
   var _msg=useState('');var msg=_msg[0];var setMsg=_msg[1];
   var _busy=useState(false);var busy=_busy[0];var setBusy=_busy[1];
   function doAdd(){
-    if(!newEmail.trim()||!newPass||!newName.trim()){setMsg('All fields required.');return;}
-    if(newPass.length<6){setMsg('Password min 6 chars.');return;}
+    if(!newEmail.trim()||!newPass||!newName.trim()){setMsg(t('Fill in every field.'));return;}
+    if(newPass.length<6){setMsg(t('The password needs at least 6 characters.'));return;}
     setBusy(true);setMsg('');
     addUser(newEmail.trim(),newPass,newName.trim(),function(err,ok){
       setBusy(false);
@@ -2604,7 +2960,7 @@ function UsersTab(props){
             h('div',{className:'muted',style:{fontSize:13}},users.length+' account'+(users.length!==1?'s':'')+', '+activeCount+' online')),
           h('button',{type:'button',className:'btn btn-a stf-add','aria-label':t('Add staff'),title:t('Add staff'),onClick:openAdd},ic('plus'))),
         msg&&!addOpen&&h('div',{className:'msg-ok',style:{margin:'0 16px 12px'},role:'status'},msg),
-        users.length===0&&h('div',{className:'empty'},'No accounts yet. Tap + to add one.'),
+        users.length===0&&h('div',{className:'empty'},t('No accounts yet. Tap + to add one.')),
         sorted.map(function(u){
           var isSelf=u.id===currentUid,online=isOnline(u),off=!u.active,open=openId===u.id;
           var when=off?t('Disabled'):online?t('Online'):u.last_seen_at?ago(u.last_seen_at):'';
@@ -2629,8 +2985,7 @@ function UsersTab(props){
                 !isSelf&&deleteUser&&act('trash','Delete account',function(){deleteUser(u.id,u.email);},true))));
         })
       ),
-      addOpen&&h('div',{className:'ovl',onClick:function(){setAddOpen(false);setMsg('');}},
-        h('div',{className:'modal',role:'dialog','aria-modal':'true','aria-label':t('Add staff'),onClick:function(e){e.stopPropagation();}},
+      addOpen&&h(Modal,{onClose:function(){setAddOpen(false);setMsg('');},label:t('Add staff')},
           h('div',{className:'mhdr'},
             h('span',{className:'mhdr-t'},t('Add staff')),
             ib('x','Close',function(){setAddOpen(false);setMsg('');})),
@@ -2642,47 +2997,47 @@ function UsersTab(props){
             }),
             msg&&h('div',{className:'msg-err',role:'alert'},msg),
             h('button',{className:'btn btn-a',style:{width:'100%',minHeight:46},onClick:doAdd,disabled:busy},busy&&h('span',{className:'spin'}),t('Add staff')),
-            h('div',{className:'muted',style:{fontSize:13,marginTop:10}},'Tell them the password in person. You stay signed in.'))))
+            h('div',{className:'muted',style:{fontSize:13,marginTop:10}},t('Tell them the password in person. You stay signed in.'))))
     );
   }
   return h('div',null,h('div',{className:'gen'},
     h('div',{className:'card'},
       h('div',{className:'ttl'},t('Sign out when idle')),
-      h('div',{className:'hint'},'Everyone is signed out after this many minutes without a tap.'),
+      h('div',{className:'hint'},t('Everyone is signed out after this many minutes without a tap.')),
       h('div',{className:'row',style:{gap:6}},
-        h('input',{type:'number',min:1,max:480,value:toVal,'aria-label':'Minutes',style:{width:88},
+        h('input',{type:'number',min:1,max:480,value:toVal,'aria-label':t('Minutes'),style:{width:88},
           onChange:function(e){setToVal(e.target.value);}}),
-        h('span',{style:{fontSize:13}},'minutes'),
-        h('button',{className:'btn',onClick:function(){saveSessionTimeout(toVal);}},'Save')
+        h('span',{style:{fontSize:13}},t('minutes')),
+        h('button',{className:'btn',onClick:function(){saveSessionTimeout(toVal);}},t('Save'))
       ),
-      h('div',{className:'hint'},'Now set to '+(sessionTimeout||30)+' minutes.')
+      h('div',{className:'hint'},tf('Now set to {n} minutes.',{n:sessionTimeout||30}))
     ),
     // UPI QR card — shared by every device; printed in the payment block of every bill
     h('div',{className:'card'},
-      h('div',{className:'ttl'},'UPI QR code on bills'),
+      h('div',{className:'ttl'},t('UPI QR code on bills')),
       h('div',{className:'hint'},
-        upiQrText?'Printed in the payment block of every bill, on every device.'
-          :upiId?'Bills print a QR that pays '+upiId+', with the bill amount filled in. Upload your own code to replace it.'
-          :'Upload your UPI QR code and it prints on every bill. Until then, bills have no payment block.'),
+        upiQrText?t('Printed in the payment block of every bill, on every device.')
+          :upiId?tf('Bills print a QR that pays {id}, with the bill amount filled in. Upload your own code to replace it.',{id:upiId})
+          :t('Upload your UPI QR code and it prints on every bill. Until then, bills have no payment block.')),
       qrPreview&&h('div',{style:{display:'flex',alignItems:'center',gap:12,marginBottom:8,flexWrap:'wrap'}},
         h('img',{src:qrPreview.url,alt:'UPI QR code',width:160,height:160,style:{imageRendering:'pixelated',background:'#fff',padding:4,borderRadius:6,border:'1px solid var(--border)'}}),
-        h('div',{style:{fontSize:13}},'Pays to: ',h('b',{translate:'no'},payeeOf(upiQrText)||'(not stated in the code)'))
+        h('div',{style:{fontSize:13}},t('Pays to')+': ',h('b',{translate:'no'},payeeOf(upiQrText)||'(not stated in the code)'))
       ),
       h('div',{className:'row',style:{gap:6,flexWrap:'wrap'}},
-        h('label',{className:'btn',style:{cursor:qrBusy?'wait':'pointer',opacity:qrBusy?0.6:1}},qrBusy?'Reading…':(upiQrText?'Change QR':'Upload QR'),
+        h('label',{className:'btn',style:{cursor:qrBusy?'wait':'pointer',opacity:qrBusy?0.6:1}},t(qrBusy?'Reading…':upiQrText?'Change QR':'Upload QR'),
           h('input',{type:'file',accept:'image/*',style:{display:'none'},disabled:qrBusy,onChange:onQrFile})),
         upiQrText&&h('button',{className:'btn btn-r',onClick:function(){
-          if(!confirm('Remove the UPI QR code from all bills?'))return;
-          saveUpiQr('').then(function(){setQrMsg('✓ QR code removed.');}).catch(function(err){setQrMsg('Error: '+err.message);});
-        }},'Remove QR')
+          ask({title:'Remove the UPI QR code?',body:'Bills on every device stop showing it.',danger:true,ok:'Remove'}).then(function(yes){if(!yes)return;
+          return saveUpiQr('').then(function(){setQrMsg('✓ QR code removed.');});}).catch(function(err){setQrMsg('Error: '+err.message);});
+        }},t('Remove QR'))
       ),
-      h('div',{className:'hint'},'Shared with every device (web and phones) through the database.'),
-      qrMsg&&h('div',{style:{marginTop:6,fontSize:13,color:qrMsg.indexOf('✓')!==-1?'var(--green)':(qrMsg==='Reading…'?'var(--text-2)':'var(--red)')}},qrMsg)
+      h('div',{className:'hint'},t('Shared with every device (web and phones) through the database.')),
+      qrMsg&&h('div',{style:{marginTop:6,fontSize:13,color:qrMsg.indexOf('✓')!==-1?'var(--green)':(qrMsg==='Reading…'?'var(--text-2)':'var(--red)')}},t(qrMsg))
     ),
     // Thermal Printer Settings card
     h('div',{className:'card'},
-      h('div',{className:'ttl'},'Thermal printer'),
-      h('div',{className:'hint'},'Configure how the Thermal button delivers bills to the printer. Bluetooth works on Chrome/Edge (Android, Desktop). For iOS/Safari, use the WebSocket relay.'),
+      h('div',{className:'ttl'},t('Thermal printer')),
+      h('div',{className:'hint'},t('Configure how the Thermal button delivers bills to the printer. Bluetooth works on Chrome/Edge (Android, Desktop). For iOS/Safari, use the WebSocket relay.')),
       h('div',{className:'row',style:{gap:8,marginBottom:6,flexWrap:'wrap'}},
         h('label',{className:'row',style:{gap:4,cursor:'pointer',fontSize:13}},
           h('input',{type:'radio',name:'thtr',checked:(thermSettings.transport||'bt')==='bt',
@@ -2694,34 +3049,34 @@ function UsersTab(props){
           h('span',null,'WebSocket relay (iOS)'))
       ),
       thermSettings.transport==='ws'&&h('div',{style:{marginBottom:6}},
-        h('div',{className:'hint'},'Relay URL (e.g. ws://192.168.1.10:8088)'),
+        h('div',{className:'hint'},t('Relay URL (e.g. ws://192.168.1.10:8088)')),
         h('input',{value:thermSettings.wsUrl||'',placeholder:'ws://lan-ip:8088',
           onChange:function(e){saveThermSettings(Object.assign({},thermSettings,{wsUrl:e.target.value}));}})
       ),
       h('div',{className:'hint',style:{whiteSpace:'pre-line'}},
-        ThermalPrinter.isBTSupported()
+        t(ThermalPrinter.isBTSupported()
           ? 'Web Bluetooth works on this device.\nIf you get "globally disabled" error: open chrome://flags, search "Web Bluetooth", enable it and relaunch Chrome, or switch to the WebSocket relay.'
-          : 'Web Bluetooth does not work in this browser (iOS Safari, or turned off in Chrome).\nUse the WebSocket relay, a tiny helper that runs on any LAN device.'
+          : 'Web Bluetooth does not work in this browser (iOS Safari, or turned off in Chrome).\nUse the WebSocket relay, a tiny helper that runs on any LAN device.')
       )
     ),
     // Backup & Restore card
     h('div',{className:'card'},
-      h('div',{className:'ttl'},'Backup and restore'),
-      h('div',{className:'hint'},'Manual JSON backup of menu, customers, orders, users, config.'),
+      h('div',{className:'ttl'},t('Backup and restore')),
+      h('div',{className:'hint'},t('Manual JSON backup of menu, customers, orders, users, config.')),
       h('div',{className:'row',style:{gap:6,flexWrap:'wrap'}},
         h('button',{className:'btn',onClick:function(){backupDatabase().catch(function(e){setRestoreMsg('Error: '+e.message);});}},btn('download','Download Backup')),
         h('label',{className:'btn btn-r',style:{cursor:'pointer'}},btn('upload','Restore from File'),
           h('input',{type:'file',accept:'.json,application/json',style:{display:'none'},onChange:doRestoreFile}))
       ),
-      restoreMsg&&h('div',{style:{marginTop:6,fontSize:13,color:restoreMsg.indexOf('✓')===0?'var(--green)':(restoreMsg.indexOf('Error')!==-1?'var(--red)':'var(--text-2)'),whiteSpace:'pre-wrap'}},restoreMsg),
-      h('div',{className:'hint'},'Restore handles missing categories by auto-creating them. Item references in past orders are snapshots so they survive menu changes.')
+      restoreMsg&&h('div',{style:{marginTop:6,fontSize:13,color:restoreMsg.indexOf('✓')===0?'var(--green)':(restoreMsg.indexOf('Error')!==-1?'var(--red)':'var(--text-2)'),whiteSpace:'pre-wrap'}},t(restoreMsg)),
+      h('div',{className:'hint'},t('Restore handles missing categories by auto-creating them. Item references in past orders are snapshots so they survive menu changes.'))
     ),
     // Google Drive sync card
     h('div',{className:'card'},
-      h('div',{className:'ttl'},'Google Drive backup'),
+      h('div',{className:'ttl'},t('Google Drive backup')),
       !Drive.configured()
         ? h('div',{className:'hint'},
-            h('div',{style:{marginBottom:6}},'Not configured. To enable:'),
+            h('div',{style:{marginBottom:6}},t('Not configured. To enable:')),
             h('ol',{style:{paddingLeft:18,margin:0,fontSize:13}},
               h('li',null,'Create OAuth Client ID at Google Cloud Console (Web application type)'),
               h('li',null,'Add your app URL (e.g. https://you.github.io/...) to Authorized JavaScript origins'),
@@ -2732,25 +3087,25 @@ function UsersTab(props){
         : h('div',null,
             h('div',{className:'row bw',style:{marginBottom:8}},
               h('span',{style:{fontSize:13,fontWeight:600,color:driveAuth?'var(--green)':'var(--red)'}},
-                driveAuth?'Connected':'Not connected'),
+                t(driveAuth?'Connected':'Not connected')),
               driveAuth
-                ? h('button',{className:'btn',onClick:driveDisconnect},'Disconnect')
-                : h('button',{className:'btn',onClick:driveConnect},'Connect to Drive')
+                ? h('button',{className:'btn',onClick:driveDisconnect},t('Disconnect'))
+                : h('button',{className:'btn',onClick:driveConnect},t('Connect to Drive'))
             ),
             driveAuth&&h('div',null,
               h('div',{className:'row',style:{gap:6,marginBottom:8,flexWrap:'wrap'}},
-                h('span',{style:{fontSize:13}},'Auto-backup:'),
-                h('select',{value:driveInterval,onChange:function(e){saveDriveInterval(e.target.value);},'aria-label':'Auto-backup',style:{width:'auto'}},
-                  ['off','daily','weekly','monthly'].map(function(o){return h('option',{key:o,value:o},o.charAt(0).toUpperCase()+o.slice(1));})
+                h('span',{style:{fontSize:13}},t('Auto-backup')+':'),
+                h('select',{value:driveInterval,onChange:function(e){saveDriveInterval(e.target.value);},'aria-label':t('Auto-backup'),style:{width:'auto'}},
+                  ['off','daily','weekly','monthly'].map(function(o){return h('option',{key:o,value:o},t(o.charAt(0).toUpperCase()+o.slice(1)));})
                 ),
                 h('button',{className:'btn',onClick:driveBackupNow},btn('upload','Backup Now')),
                 h('button',{className:'btn',onClick:driveListBackups},btn('folder','List Backups')),
-                h('button',{className:'btn btn-r',onClick:driveDeleteAll,title:'Delete every backup from Drive'},btn('trash','Delete All'))
+                h('button',{className:'btn btn-r',onClick:driveDeleteAll,title:t('Delete every Drive backup?')},btn('trash','Delete All'))
               ),
-              driveLast&&h('div',{className:'hint'},'Last auto-backup: '+fmtDT(driveLast)),
+              driveLast&&h('div',{className:'hint'},t('Last auto-backup')+': '+fmtDT(driveLast)),
               driveFiles&&h('div',{style:{maxHeight:200,overflowY:'auto',border:'1px solid var(--border)',borderRadius:6,padding:4}},
                 driveFiles.length===0
-                  ? h('div',{className:'muted',style:{fontSize:13,padding:6}},'No backups in Drive yet.')
+                  ? h('div',{className:'muted',style:{fontSize:13,padding:6}},t('No backups in Drive yet.'))
                   : driveFiles.map(function(f){
                       return h('div',{key:f.id,className:'row bw',style:{padding:'5px 6px',fontSize:13,borderBottom:'1px dotted var(--border)'}},
                         h('div',{style:{flex:1,minWidth:0}},
@@ -2758,14 +3113,14 @@ function UsersTab(props){
                           h('div',{className:'hint'},fmtDT(f.createdTime)+(f.size?', '+Math.round(f.size/1024)+' KB':''))
                         ),
                         h('div',{className:'row',style:{gap:4}},
-                          h('button',{className:'btn',onClick:function(){driveRestore(f);}},'Restore'),
-                          h('button',{className:'btn btn-r',onClick:function(){driveDeleteFile(f);}},'Delete')
+                          h('button',{className:'btn',onClick:function(){driveRestore(f);}},t('Restore')),
+                          h('button',{className:'btn btn-r',onClick:function(){driveDeleteFile(f);}},t('Delete'))
                         )
                       );
                     })
               )
             ),
-            driveMsg&&h('div',{style:{marginTop:6,fontSize:13,color:driveMsg.indexOf('✓')!==-1?'var(--green)':(driveMsg.indexOf('Error')!==-1?'var(--red)':'var(--text-2)'),whiteSpace:'pre-wrap'}},driveMsg)
+            driveMsg&&h('div',{style:{marginTop:6,fontSize:13,color:driveMsg.indexOf('✓')!==-1?'var(--green)':(driveMsg.indexOf('Error')!==-1?'var(--red)':'var(--text-2)'),whiteSpace:'pre-wrap'}},t(driveMsg))
           )
     )
   ));
@@ -2912,7 +3267,6 @@ function ManagerTab(props){
 function BillModal(props){
   var cust=props.cust,onClose=props.onClose,onSavePhone=props.onSavePhone;
   var updateCustomer=props.updateCustomer;
-  var previewBillNo=props.previewBillNo;
   // UPI ID from live config (falls back to the build-time constant for older callers)
   var upiId=props.upiId!=null?props.upiId:UPI_ID;
   // Payment QR: the uploaded one, else one made from the UPI ID with this bill's amount.
@@ -2922,8 +3276,6 @@ function BillModal(props){
   var payee=shopQr?payeeOf(shopQr):upiId;
   if(!/^[a-zA-Z0-9.\-_]{2,}@[a-zA-Z][a-zA-Z0-9.\-_]{1,}$/.test(payee||''))payee='';
   var payLink=shopQr||(upiId&&finalTotal(cust)>0?upiLinkFor(upiId,finalTotal(cust),HOTEL_NAME):'');
-  // Displayed bill number = locked one if settled, else current preview (lastBillNo+1)
-  // STRICT: settled bills lock to their stored bill_no immutably; preview only used for unsettled
   // Only show a bill number once it is actually assigned at settle. Printing the
   // preview (lastBillNo+1) on an unsettled order risked handing two customers the
   // same INV number if another order settled first.
@@ -2937,11 +3289,9 @@ function BillModal(props){
   function saveEdits(){
     var nm=editName.trim();
     var ph=editPhone.trim().replace(/\D/g,'');
-    if(!nm){alert('Customer name cannot be empty.');return;}
-    if(ph&&ph.length!==10){alert('Phone must be 10 digits (or empty).');return;}
-    if(updateCustomer) updateCustomer(cust.id,{name:nm,phone:ph});
-    setEdited(false);
-    alert('Customer details updated.');
+    if(!nm){oops('Customer name cannot be empty.');return;}
+    if(ph&&ph.length!==10){oops('Phone must be 10 digits (or empty).');return;}
+    updateCustomer(cust.id,{name:nm,phone:ph}).then(function(ok){if(ok){setEdited(false);say('Customer details updated.');}});
   }
 
   function pad(s,n){s=String(s);while(s.length<n)s+=' ';return s;}
@@ -3002,12 +3352,14 @@ function BillModal(props){
   function ensurePhone(cb){
     var ph=normPhone(cust.phone);
     if(ph.length===10){cb(ph);return;}
-    var input=prompt('Enter customer 10-digit mobile number\n(will be saved to customer record):',cust.phone||'');
-    if(input===null)return;
-    var clean=normPhone(input); // tolerates +91 / leading 0 / spaces
-    if(clean.length!==10){alert('Phone must be a 10-digit Indian mobile number.');return;}
-    if(onSavePhone) onSavePhone(clean);
-    cb(clean);
+    askFor({title:"Customer's mobile number",body:'It is saved with this bill.',label:'Mobile number',type:'tel',value:cust.phone||'',ok:'Continue',
+      check:function(v){return normPhone(v).length===10?'':'Phone must be a 10-digit Indian mobile number.';} // tolerates +91 / leading 0 / spaces
+    }).then(function(v){
+      if(v===null)return;
+      var clean=normPhone(v);
+      if(onSavePhone)onSavePhone(clean);
+      cb(clean);
+    });
   }
 
   // Send the properly formatted text bill to the customer on WhatsApp. Uses the
@@ -3015,7 +3367,7 @@ function BillModal(props){
   // contact picking — and pre-fills billText() (bold header, itemised table, UPI
   // pay link, thank-you).
   function sendWhatsApp(){
-    if(t===0){alert('Cannot send a zero-amount bill. Add items first.');return;}
+    if(t===0){oops('Cannot send a zero-amount bill. Add items first.');return;}
     ensurePhone(function(phone){
       var waPhone=phone.length===10?'91'+phone:phone;
       var url='https://wa.me/'+waPhone+'?text='+encodeURIComponent(billText());
@@ -3024,7 +3376,7 @@ function BillModal(props){
   }
 
   function sendSMS(){
-    if(t===0){alert('Cannot send a zero-amount bill. Add items first.');return;}
+    if(t===0){oops('Cannot send a zero-amount bill. Add items first.');return;}
     ensurePhone(function(phone){
       // Strip WhatsApp-only markup (*, _, ```), otherwise SMS shows literal asterisks/backticks.
       var body=billText().replace(/```/g,'').replace(/[*_]/g,'');
@@ -3033,7 +3385,7 @@ function BillModal(props){
     });
   }
   function printBill(){
-    if(t===0){alert('Cannot print a zero-amount bill. Add items first.');return;}
+    if(t===0){oops('Cannot print a zero-amount bill. Add items first.');return;}
     var bill=buildBillHTML();
     var title=(cust.name||'Bill').replace(/[^a-zA-Z0-9]/g,'')+'_'+t;
     // Strip @page/@media print from the embedded css — we re-apply @page at the top of fullCss.
@@ -3071,24 +3423,22 @@ function BillModal(props){
   }
 
   function saveJPEG(){
-    if(t===0){alert('Cannot save a zero-amount bill. Add items first.');return;}
-    if(typeof html2canvas==='undefined'){alert('Image library not loaded. Check your internet connection and reload.');return;}
+    if(t===0){oops('Cannot save a zero-amount bill. Add items first.');return;}
     renderBillCanvas(function(canvas){
       var fname=(cust.name||'Bill').replace(/[^a-zA-Z0-9]/g,'')+'_'+t+'.jpg';
       canvas.toBlob(function(blob){
-        if(!blob){alert('Could not generate image.');return;}
+        if(!blob){oops('Could not generate image.');return;}
         var url=URL.createObjectURL(blob);
         var a=document.createElement('a');
         a.href=url;a.download=fname;
         document.body.appendChild(a);a.click();document.body.removeChild(a);
         setTimeout(function(){URL.revokeObjectURL(url);},1000);
       },'image/jpeg',0.9);
-    },function(e){alert('Image export failed: '+e.message);});
+    },function(e){oops('Image export failed: '+e.message);});
   }
-  function savePDF(){
-    if(t===0){alert('Cannot save a zero-amount bill. Add items first.');return;}
-    if(typeof html2canvas==='undefined'){alert('Image library not loaded. Check your internet connection and reload.');return;}
-    if(typeof jsPDF==='undefined'){alert('PDF library not loaded. Check your internet connection and reload.');return;}
+  function savePDF(){lib.jsPDF().then(writePDF).catch(libFail);}
+  function writePDF(jsPDF){
+    if(t===0){oops('Cannot save a zero-amount bill. Add items first.');return;}
     renderBillCanvas(function(canvas){
       try{
         // Page width fixed at 80mm (thermal receipt width); height scales to content so the
@@ -3100,13 +3450,16 @@ function BillModal(props){
         pdf.addImage(img,'JPEG',0,0,pageWmm,pageHmm);
         var fname=(cust.name||'Bill').replace(/[^a-zA-Z0-9]/g,'')+'_'+t+'.pdf';
         pdf.save(fname);
-      }catch(e){alert('PDF export failed: '+e.message);}
-    },function(e){alert('PDF export failed: '+e.message);});
+      }catch(e){oops('PDF export failed: '+e.message);}
+    },function(e){oops('PDF export failed: '+e.message);});
   }
   // Shared renderer: writes the bill HTML into an offscreen iframe (identical markup to
   // print/JPEG), rasterizes via html2canvas, hands the canvas to onDone. Used by both
   // saveJPEG and savePDF so the two outputs are pixel-identical.
   function renderBillCanvas(onDone,onErr){
+    lib.html2canvas().then(function(html2canvas){drawBill(html2canvas,onDone,onErr);},libFail);
+  }
+  function drawBill(html2canvas,onDone,onErr){
     var bill=buildBillHTML();
     var iframe=document.createElement('iframe');
     iframe.style.cssText='position:fixed;left:-9999px;top:0;width:380px;height:1200px;border:0;background:#fff';
@@ -3126,18 +3479,17 @@ function BillModal(props){
     },200);
   }
   function thermalPrint(){
-    if(t===0){alert('Cannot print a zero-amount bill.');return;}
+    if(t===0){oops('Cannot print a zero-amount bill.');return;}
     try{
       var bytes=ESCPOS.encodeBill(cust,{hotel:HOTEL_NAME,upi:payee,previewBillNo:displayBillNo,qrModules:payLink?qrModules(payLink):null});
       ThermalPrinter.print(bytes).catch(function(e){
-        alert('Thermal print failed: '+e.message+'\n\nTip: Choose the connection in Settings → General → Thermal Printer, or use PDF/JPEG instead.');
+        oops('Thermal print failed: '+e.message+'\n\nTip: Choose the connection in Settings → General → Thermal Printer, or use PDF/JPEG instead.');
       });
     }catch(e){
-      alert('Encode error: '+e.message);
+      oops('Encode error: '+e.message);
     }
   }
-  return h('div',{className:'ovl',onClick:onClose},
-    h('div',{className:'modal',onClick:function(e){e.stopPropagation();}},
+  return h(Modal,{onClose:onClose,label:tr('Bill')+': '+cust.name},
       h('div',{className:'mhdr'},h('span',{className:'mhdr-t',translate:'no'},tr('Bill')+': '+cust.name),ib('x','Close',onClose)),
       h('div',{className:'share'},
         h('button',{type:'button',onClick:thermalPrint},btn('receipt','Thermal')),
@@ -3150,9 +3502,9 @@ function BillModal(props){
         // Editable customer details at checkout
         h('div',{className:'op-adj',style:{margin:'0 0 16px'}},
           h('label',null,h('span',{className:'lbl'},tr('Name')),
-            h('input',{value:editName,onChange:function(e){setEditName(e.target.value);setEdited(true);},placeholder:'Customer name'})),
+            h('input',{value:editName,onChange:function(e){setEditName(e.target.value);setEdited(true);},placeholder:tr('Customer name')})),
           h('label',null,h('span',{className:'lbl'},tr('Phone')),
-            h('input',{value:editPhone,onChange:function(e){setEditPhone(e.target.value);setEdited(true);},placeholder:'10 digits',type:'tel'})),
+            h('input',{value:editPhone,onChange:function(e){setEditPhone(e.target.value);setEdited(true);},placeholder:tr('10 digits'),type:'tel'})),
           edited&&h('button',{className:'btn btn-a',style:{gridColumn:'1/-1'},onClick:saveEdits},btn('save','Save Changes'))
         ),
         // White paper in both themes: it has to look like the printed bill.
@@ -3188,7 +3540,6 @@ function BillModal(props){
           h('button',{className:'btn btn-a',onClick:printBill},btn('printer','Print'))
         )
       )
-    )
   );
 }
 
@@ -3207,27 +3558,27 @@ function ResetPasswordScreen(props){
       setBusy(false);
       if(r.error){setErr(r.error.message);return;}
       setOk(true);
-      supa.auth.signOut();
+      signOut();
     }).catch(function(e){setBusy(false);setErr(e.message);});
   }
   return h('div',{className:'login-wrap'},
     h('div',{className:'login-box'},
       h('div',{className:'login-logo'},h('em',null,'Gavthan')),
-      h('div',{className:'login-sub'},'Set a new password'),
+      h('div',{className:'login-sub'},t('Set a new password')),
       ok
         ? h('div',null,
-            h('div',{className:'msg-ok',style:{lineHeight:1.7}},'Password updated. Sign in with the new one.'),
-            h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center',marginTop:8},onClick:props.onDone},'Back to sign in')
+            h('div',{className:'msg-ok',style:{lineHeight:1.7}},t('Password updated. Sign in with the new one.')),
+            h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center',marginTop:8},onClick:props.onDone},t('Back to sign in'))
           )
         : h('div',null,
-            err&&h('div',{className:'msg-err'},err),
-            h('div',{className:'fld'},h('label',null,'New Password'),
-              h('input',{type:'password',value:p1,onChange:function(e){setP1(e.target.value);},placeholder:'Min 6 characters'})),
-            h('div',{className:'fld',style:{marginBottom:16}},h('label',null,'Confirm Password'),
-              h('input',{type:'password',value:p2,onChange:function(e){setP2(e.target.value);},placeholder:'Re-enter password',
+            err&&h('div',{className:'msg-err',role:'alert'},t(err)),
+            h('div',{className:'fld'},h('label',null,t('New password')),
+              h('input',{type:'password',value:p1,onChange:function(e){setP1(e.target.value);},placeholder:t('At least 6 characters')})),
+            h('div',{className:'fld',style:{marginBottom:16}},h('label',null,t('Same password again')),
+              h('input',{type:'password',value:p2,onChange:function(e){setP2(e.target.value);},placeholder:t('Type it once more'),
                 onKeyDown:function(e){if(e.key==='Enter')submit();}})),
             h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center'},onClick:submit,disabled:busy},
-              busy&&h('span',{className:'spin'}),'Update Password')
+              busy&&h('span',{className:'spin'}),t('Set password'))
           )
     )
   );
@@ -3248,9 +3599,9 @@ var ErrorBoundaryClass=(function(){
       return h('div',{className:'login-wrap'},
         h('div',{className:'login-box',style:{maxWidth:420,textAlign:'center'}},
           h('div',{className:'login-logo'},h('em',null,'Gavthan')),
-          h('div',{className:'ttl',style:{marginTop:16}},'This screen stopped working'),
-          h('div',{className:'hint'},'Saved orders are safe. Reload to carry on.'),
-          h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center'},onClick:function(){window.location.reload();}},'Reload')
+          h('div',{className:'ttl',style:{marginTop:16}},t('This screen stopped working')),
+          h('div',{className:'hint'},t('Saved orders are safe. Reload to carry on.')),
+          h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center'},onClick:function(){window.location.reload();}},t('Reload'))
         )
       );
     }
@@ -3260,6 +3611,17 @@ var ErrorBoundaryClass=(function(){
 })();
 
 // ── ROOT ───────────────────────────────────────────
+// Sign out. With no connection the server cannot be told, so the sign-in kept on this
+// device is removed here; otherwise "Sign out" would do nothing.
+function signOut(){
+  return supa.auth.signOut().then(function(r){
+    if(!r||!noNet(r.error))return;
+    try{localStorage.removeItem(supa.auth.storageKey);}catch(e){}
+    forgetOrders(window.localStorage);
+    window.location.reload();
+  });
+}
+function noNet(e){return navigator.onLine===false||!!(e&&e.name==='AuthRetryableFetchError');}
 function Root(){
   var _user=useState(undefined);var user=_user[0];var setUser=_user[1];
   var _recovery=useState(false);var recovery=_recovery[0];var setRecovery=_recovery[1];
@@ -3272,10 +3634,11 @@ function Root(){
     var unsub=supa.auth.onAuthStateChange(function(event,session){
       if(event==='PASSWORD_RECOVERY'){setRecovery(true);return;}
       if(session&&session.user){setUser(session.user);}
-      else{setUser(null);}
+      else if(event==='SIGNED_OUT'){forgetOrders(window.localStorage);setUser(null);}
+      // Any other event without a session: getSession below decides, it knows why.
     });
     supa.auth.getSession().then(function(r){
-      setUser(r.data&&r.data.session?r.data.session.user:null);
+      setUser(r.data&&r.data.session?r.data.session.user:noNet(r.error)?savedUser():null);
     });
     return function(){unsub.data&&unsub.data.subscription&&unsub.data.subscription.unsubscribe();};
   },[]);

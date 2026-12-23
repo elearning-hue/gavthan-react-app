@@ -11,6 +11,18 @@
    (dark theme: the accent is whichever pigment was picked)
    ========================================================================== */
 
+/* ── Type ───────────────────────────────────────────────────────────────── */
+/* Anek Devanagari, one family for both scripts (SIL OFL, src/fonts/OFL.txt). Cut into parts:
+   ₹ is on every screen, and in the full file it would pull in all of Devanagari. */
+@font-face{font-family:'Anek Devanagari';src:url(./fonts/anek-latin.woff2) format('woff2');font-weight:400 800;font-stretch:88% 118%;font-display:swap;
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-200B,U+200E-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Anek Devanagari';src:url(./fonts/anek-devanagari.woff2) format('woff2');font-weight:400 700;font-stretch:88% 118%;font-display:swap;
+  unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF}
+@font-face{font-family:'Anek Devanagari';src:url(./fonts/anek-rupee.woff2) format('woff2');font-weight:400 800;font-stretch:88% 118%;font-display:swap;unicode-range:U+20B9}
+/* The single अ on the language switch. */
+@font-face{font-family:'Anek A';src:url(./fonts/anek-rupee.woff2) format('woff2');font-weight:400 800;font-display:swap;unicode-range:U+0905}
+
+
 :root{
   --bg:#e8ebe9;
   --surface:#ffffff;
@@ -60,6 +72,7 @@
   --fs-1:12px; --fs-2:13px; --fs-3:15px; --fs-4:18px; --fs-5:24px; --fs-6:44px;
 
   --sidebar-w:224px;
+  --hdr-h:57px; /* phones */
   --content-max:1600px;
   color-scheme:light;
 }
@@ -97,7 +110,9 @@
 /* ── Base ───────────────────────────────────────────────────────────────── */
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
-html,body{overflow-x:hidden}
+/* clip, not hidden, on body: a second scroll container there switches off position:sticky. */
+html{overflow-x:hidden}
+body{overflow-x:clip}
 body{
   font-family:var(--font-ui);
   font-size:var(--fs-3);
@@ -163,7 +178,7 @@ button{font-family:inherit}
 .side-signout:hover{background:var(--red-bg);color:var(--red)}
 .side-signout .so-tx{display:none}
 .note{padding:8px 12px;font-size:var(--fs-2);font-weight:600;text-align:center}
-.note.off{background:var(--red);color:var(--surface)}
+.note.off{position:sticky;top:0;z-index:51;background:var(--red);color:var(--surface)}
 .note.idle{background:var(--primary);color:var(--on-primary)}
 
 /* Content clears the floating bottom bar. */
@@ -258,9 +273,16 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
 .seg-b:hover:not(.on){color:var(--text)}
 .seg-b.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm)}
 .set-seg{margin-bottom:12px}
-.cats{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+/* Phones: one row that slides sideways and stays under the header while the dishes scroll.
+   The fade says there is more. */
+.cats-bar{position:sticky;top:calc(var(--hdr-h) + env(safe-area-inset-top));z-index:4;margin:0 -12px 8px;padding:4px 0;background:var(--surface)}
+.cats{
+  position:relative;display:flex;gap:4px;padding:2px 32px 2px 12px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);
+}
+.cats::-webkit-scrollbar{display:none}
 .cats button{
-  display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 12px;
+  flex-shrink:0;white-space:nowrap;display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 12px;
   border:1px solid transparent;border-radius:var(--radius-sm);background:none;
   font-size:var(--fs-3);font-weight:500;color:var(--text-2);cursor:pointer;
   transition:background-color .15s,color .15s;touch-action:manipulation;
@@ -332,6 +354,8 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
 .ord-a{min-width:56px;text-align:right;font-weight:600}
 .op-adj{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
 .op-why{display:block;margin-top:12px}
+.kot-new{margin-left:6px;font-size:var(--fs-1);font-weight:600;color:var(--primary-ink);white-space:nowrap}
+.kot-seg{margin-bottom:16px}
 .kot-room{font-size:32px;font-weight:700;font-stretch:88%;line-height:1.1}
 .kot-when{border-bottom:1px dashed var(--slip-rule);padding-bottom:8px}
 .kot-li{padding:8px 0;border-bottom:1px dashed var(--slip-rule)}
@@ -339,7 +363,13 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
 .past{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;width:100%;min-height:48px;align-content:center;padding:4px 8px;background:none;border:none;border-bottom:1px solid var(--border);color:var(--text);font-size:var(--fs-3);text-align:left;cursor:pointer}
 .past:hover{background:var(--surface-2)}
 .past span{font-size:var(--fs-2);color:var(--text-2)}
-.op-acts{display:grid;grid-template-columns:1fr 1fr 44px;gap:8px;margin-top:16px}
+/* Settle, Bill and KOT stay in reach however long the order is. */
+.op-acts{
+  position:sticky;bottom:calc(80px + env(safe-area-inset-bottom));z-index:4;display:grid;grid-template-columns:1fr 1fr 44px;gap:8px;
+  margin:8px -12px 0;padding:8px 12px;background:var(--surface);border-top:1px solid var(--border);
+}
+.op-adj input,.op-why input{scroll-margin-bottom:220px}
+.op[inert]{opacity:.72}
 .op-acts .settle{grid-column:1/-1;min-height:52px;font-size:var(--fs-4)}
 .op-acts .ib{width:44px;height:44px}
 
@@ -466,9 +496,12 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
 
 /* ── Dialogs ────────────────────────────────────────────────────────────── */
 .ovl{
-  position:fixed;inset:0;z-index:200;display:flex;align-items:flex-end;justify-content:center;
+  position:fixed;inset:0;z-index:200;display:none;width:100%;height:100%;max-width:none;max-height:none;border:none;color:inherit;align-items:flex-end;justify-content:center;
   padding:12px 0 0;background:rgba(12,17,14,.56);animation:ovl-in .16s ease;
 }
+/* <dialog>: shown only once open; the dark sheet is the element itself. */
+.ovl[open]{display:flex}
+.ovl::backdrop{background:none}
 @keyframes ovl-in{from{opacity:0}}
 .modal{
   width:100%;max-width:480px;max-height:92vh;max-height:92dvh;overflow:auto;
@@ -599,6 +632,52 @@ lang-switch{--lg-ink:var(--text);--lg-fill:rgba(120,120,128,.14);--lg-edge:rgba(
 .lbar-orb{left:0;top:0;width:56px;height:56px;border-radius:28px;display:flex;align-items:center;justify-content:center;color:var(--text)}
 .lbar-tab:focus-visible,.lbar-orb:focus-visible{outline-offset:-2px;border-radius:14px}
 
+/* Questions (dialogs.js): one decision, so narrower than a window. */
+.dlg{max-width:420px;padding:20px 16px calc(16px + env(safe-area-inset-bottom))}
+.dlg-t{font-size:var(--fs-4);font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.dlg-b{margin-top:8px;color:var(--text-2);white-space:pre-line;overflow-wrap:anywhere}
+.dlg-f{display:block;margin-top:16px}
+.dlg .two .btn{min-height:48px}
+.btn-d{background:var(--red);border-color:var(--red);color:var(--surface)}
+.btn-d:hover,.btn-d:active{background:var(--red);filter:brightness(.92)}
+
+/* Messages that leave by themselves. On phones under the header: the bottom of the screen has
+   Settle and KOT. */
+.toasts{
+  position:fixed;left:12px;right:12px;top:calc(var(--hdr-h) + 8px + env(safe-area-inset-top));z-index:300;
+  display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;
+}
+.toast{
+  display:flex;align-items:center;gap:12px;max-width:520px;padding:8px 8px 8px 16px;border-radius:var(--radius);
+  background:var(--text);color:var(--surface);box-shadow:var(--shadow);pointer-events:auto;animation:modal-in .2s cubic-bezier(.2,.8,.2,1);
+}
+.toast.bad{background:var(--red);color:var(--surface)}
+.toast > span{flex:1;min-width:0;padding-top:.32em;overflow-wrap:anywhere}
+.toast .btn{flex-shrink:0;background:none;border-color:currentColor;color:inherit}
+.toast-x{flex-shrink:0;width:40px;height:40px;background:none;border:none;border-radius:var(--radius-sm);color:inherit;font-size:22px;line-height:1;cursor:pointer}
+
+/* Phones: the running total, in sight while the menu scrolls. */
+.op-peek-at{position:sticky;bottom:calc(88px + env(safe-area-inset-bottom));z-index:5;height:0}
+.op-peek.off,.op-acts.off{visibility:hidden;opacity:0}
+.op-peek{
+  position:absolute;left:0;right:0;bottom:0;display:flex;align-items:stretch;min-height:52px;transition:opacity .15s,visibility .15s;
+  border-radius:var(--radius);background:var(--text);color:var(--surface);box-shadow:var(--shadow);
+}
+.op-peek button{
+  display:flex;align-items:center;gap:8px;min-width:0;padding:calc(4px + .32em) 12px 4px;border:none;border-radius:var(--radius);background:none;
+  color:inherit;font-size:var(--fs-3);white-space:nowrap;cursor:pointer;touch-action:manipulation;
+}
+.op-peek button:focus-visible{outline-color:var(--surface);outline-offset:-4px}
+.op-peek b{font-size:var(--fs-4);font-weight:700}
+.op-peek svg{flex-shrink:0;transform:translateY(-.16em)}
+.op-peek-go{flex:1}
+.op-peek .op-peek-kot{border-left:1px solid color-mix(in srgb,var(--surface) 28%,transparent);border-radius:0 var(--radius) var(--radius) 0;font-weight:600}
+.ccard.sel,.op-bill{scroll-margin-top:calc(68px + env(safe-area-inset-top))}
+.tk-when.wait{color:var(--amber);font-weight:600}
+.keys{margin-top:8px;font-size:var(--fs-2);text-align:center}
+.keys kbd:first-child{margin-left:0}
+kbd{display:inline-block;min-width:24px;margin-left:12px;padding:3px 6px 0;border:1px solid var(--border-strong);border-radius:4px;font:inherit;font-size:var(--fs-1);text-align:center}
+
 /* ── Optical centring ───────────────────────────────────────────────────── */
 /* Anek leaves room below the line for Devanagari, so a line of it sits .16em above the
    middle of its box. Controls get that back as padding and lift their icons to match;
@@ -612,12 +691,21 @@ lang-switch{--lg-ink:var(--text);--lg-fill:rgba(120,120,128,.14);--lg-edge:rgba(
 .cat-n,.cat-c,.menu-name,.menu-p,.mi-name,.mi-price,.qty,.ord,.ord-a,.side-lbl,.acct-name,.badge-admin,.badge-user,
 .mhdr-t,.led-amt,.stf-act span,.stf-who,.stf-when,.rank-name,.rank-val,.ttl,.panel-h{position:relative;top:.16em}
 
+/* Narrow phones: the dish gets its own line, or its name breaks in the middle of a word. */
+@media (max-width:359px){
+  .cur-order .li{flex-wrap:wrap}
+  .cur-order .ord{flex:1 0 100%}
+  .cur-order .ord-a{margin-left:auto}
+  .op-acts{gap:6px}
+}
+
 /* ── Tablet ─────────────────────────────────────────────────────────────── */
 @media (min-width:640px){
   .body{padding:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
   .body > div{max-width:760px;margin-inline:auto}
   .ovl{align-items:center;padding:16px}
   .modal{border-radius:var(--radius-lg)}
+  .dlg{padding:24px}
   .mbody{padding:24px}
   .mhdr{padding-left:24px}
   .filters{grid-template-columns:240px minmax(0,1fr)}
@@ -650,6 +738,8 @@ lang-switch{--lg-ink:var(--text);--lg-fill:rgba(120,120,128,.14);--lg-edge:rgba(
   .side-signout{width:100%;height:44px;justify-content:space-between;padding:0 14px 0 12px;font-size:var(--fs-3);font-weight:400}
   .side-signout .so-tx{display:inline;order:-1}
   .lbar{display:none}
+  .toasts{left:calc(var(--sidebar-w) + 32px);right:32px;top:auto;bottom:24px}
+  .ccard.sel,.op-bill{scroll-margin-top:16px}
 
   .body{padding:24px 32px 48px}
   .body > div{max-width:none}
@@ -663,7 +753,11 @@ lang-switch{--lg-ink:var(--text);--lg-fill:rgba(120,120,128,.14);--lg-edge:rgba(
   /* Orders */
   .tools .sortby{max-width:220px}
   .floor{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:20px;align-items:start}
-  .floor-pane{position:sticky;top:24px;background:var(--surface);border-radius:var(--radius);padding:20px;max-height:calc(100dvh - 48px);overflow-y:auto}
+  .floor-pane{position:sticky;top:24px;background:var(--surface);border-radius:var(--radius);padding:20px;max-height:calc(100dvh - 100px);overflow-y:auto}
+  .cats-bar{position:static;margin:0 0 8px;padding:0}
+  .cats{flex-wrap:wrap;padding:0;overflow:visible;-webkit-mask-image:none;mask-image:none}
+  .op-acts{bottom:-20px;margin:8px 0 -20px;padding:12px 0 20px;border-top:none}
+  .op-peek-at{bottom:0}
   .floor-pane.idle{display:flex;align-items:center;justify-content:center;min-height:320px;color:var(--text-2);background:none;border:1px dashed var(--border-strong)}
 
   .metrics{justify-content:start;gap:48px}
@@ -675,7 +769,7 @@ lang-switch{--lg-ink:var(--text);--lg-fill:rgba(120,120,128,.14);--lg-edge:rgba(
 @media (min-width:1240px){
   .op{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,380px);gap:0 32px;align-items:start}
   .op-head{grid-column:1/-1}
-  .op-pick{margin:0}
+  .op-pick{margin:0;position:sticky;top:0}
   .dash{grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
   .dash > *{grid-column:span 6}
   .dash > .day{grid-column:span 5}

@@ -9,7 +9,7 @@
 // failed to scan; a code drawn dot-for-dot scans.
 // ============================================================================
 import QRCode from 'qrcode';
-import jsQR from 'jsqr';
+// The reader (jsqr) is only needed when someone uploads a QR picture, so it loads then.
 
 /** Modules of white around the code (QR standard: 4). */
 export const QUIET = 4;
@@ -84,6 +84,9 @@ export function qrPngDataUrl(text, maxPx) {
 
 /** Read the text of the QR code in a picked image File. Resolves to the text, or null if none was found. */
 export function readQrFromFile(file) {
+  return import('jsqr').then(function (m) { return readWith(m.default, file); });
+}
+function readWith(jsQR, file) {
   return new Promise(function (resolve) {
     var url = URL.createObjectURL(file);
     var img = new Image();

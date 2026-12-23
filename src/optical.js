@@ -266,7 +266,7 @@ LangSwitch.spec = {
     + '.ta,.tb{background:var(--lg-thumb,linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.78)))}'
     + '.thumb{box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 .5px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.14),0 3px 8px rgba(0,0,0,.12)}'
     + '.g{font:600 15px/1 var(--font-ui,system-ui,sans-serif);text-anchor:middle;dominant-baseline:central;fill:var(--lg-ink,#1f2430)}'
-    + '.g.mr{font-family:"Kohinoor Devanagari","Noto Sans Devanagari","Mangal",var(--font-ui,system-ui),sans-serif;font-size:16px}',
+    + '.g.mr{font-family:"Kohinoor Devanagari","Noto Sans Devanagari","Mangal","Anek A",var(--font-ui,system-ui),sans-serif;font-size:16px}',
   emblem: '<svg viewBox="0 0 24 24" aria-hidden="true">'
     + '<g class="en"><text class="g" x="12" y="12.5">A</text></g>'
     + '<g class="mr"><text class="g mr" x="12" y="13">अ</text></g>'
