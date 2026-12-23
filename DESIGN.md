@@ -120,7 +120,14 @@ Slips 3px, controls 8px, panels 10px, dialogs 16px.
 for ₹310?"), the button is the verb. Destructive questions start on Cancel. Windows use `Modal`,
 which is a `<dialog>`.
 
-**Running total on phones** (`.op-peek`) sticks above the bottom bar while the menu scrolls.
+**Nothing moves under a finger.** Staff tap fast and do not look twice. A list keeps its order
+while an order is open, and leaving a field never adds or removes a line: totals follow the typing.
+
+**Always in reach.** On phones the dish categories are one row that slides sideways and stays under
+the header (`.cats-bar`), and the running total with the kitchen ticket (`.op-peek`) sits above the
+bottom bar until Settle, Bill and KOT (`.op-acts`) are on the screen. Those three stick as well, so a
+long order does not push them away. Messages (`.toasts`) come in at the top on phones, clear of them.
+
 Anything sticky needs `body` to stay `overflow-x:clip`; `hidden` switches it off.
 
 **New text** goes through `t()` or `tf()` and needs a Marathi entry. `npm test` lists what is missing.

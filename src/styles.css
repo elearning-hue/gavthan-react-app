@@ -72,6 +72,7 @@
   --fs-1:12px; --fs-2:13px; --fs-3:15px; --fs-4:18px; --fs-5:24px; --fs-6:44px;
 
   --sidebar-w:224px;
+  --hdr-h:57px; /* phones */
   --content-max:1600px;
   color-scheme:light;
 }
@@ -272,9 +273,16 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
 .seg-b:hover:not(.on){color:var(--text)}
 .seg-b.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm)}
 .set-seg{margin-bottom:12px}
-.cats{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+/* Phones: one row that slides sideways and stays under the header while the dishes scroll.
+   The fade says there is more. */
+.cats-bar{position:sticky;top:calc(var(--hdr-h) + env(safe-area-inset-top));z-index:4;margin:0 -12px 8px;padding:4px 0;background:var(--surface)}
+.cats{
+  position:relative;display:flex;gap:4px;padding:2px 32px 2px 12px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);
+}
+.cats::-webkit-scrollbar{display:none}
 .cats button{
-  display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 12px;
+  flex-shrink:0;white-space:nowrap;display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 12px;
   border:1px solid transparent;border-radius:var(--radius-sm);background:none;
   font-size:var(--fs-3);font-weight:500;color:var(--text-2);cursor:pointer;
   transition:background-color .15s,color .15s;touch-action:manipulation;
@@ -355,7 +363,13 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
 .past{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;width:100%;min-height:48px;align-content:center;padding:4px 8px;background:none;border:none;border-bottom:1px solid var(--border);color:var(--text);font-size:var(--fs-3);text-align:left;cursor:pointer}
 .past:hover{background:var(--surface-2)}
 .past span{font-size:var(--fs-2);color:var(--text-2)}
-.op-acts{display:grid;grid-template-columns:1fr 1fr 44px;gap:8px;margin-top:16px}
+/* Settle, Bill and KOT stay in reach however long the order is. */
+.op-acts{
+  position:sticky;bottom:calc(80px + env(safe-area-inset-bottom));z-index:4;display:grid;grid-template-columns:1fr 1fr 44px;gap:8px;
+  margin:8px -12px 0;padding:8px 12px;background:var(--surface);border-top:1px solid var(--border);
+}
+.op-adj input,.op-why input{scroll-margin-bottom:220px}
+.op[inert]{opacity:.72}
 .op-acts .settle{grid-column:1/-1;min-height:52px;font-size:var(--fs-4)}
 .op-acts .ib{width:44px;height:44px}
 
@@ -627,9 +641,10 @@ lang-switch{--lg-ink:var(--text);--lg-fill:rgba(120,120,128,.14);--lg-edge:rgba(
 .btn-d{background:var(--red);border-color:var(--red);color:var(--surface)}
 .btn-d:hover,.btn-d:active{background:var(--red);filter:brightness(.92)}
 
-/* Messages that leave by themselves. Above the bottom bar on phones. */
+/* Messages that leave by themselves. On phones under the header: the bottom of the screen has
+   Settle and KOT. */
 .toasts{
-  position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:300;
+  position:fixed;left:12px;right:12px;top:calc(var(--hdr-h) + 8px + env(safe-area-inset-top));z-index:300;
   display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;
 }
 .toast{
@@ -642,14 +657,21 @@ lang-switch{--lg-ink:var(--text);--lg-fill:rgba(120,120,128,.14);--lg-edge:rgba(
 .toast-x{flex-shrink:0;width:40px;height:40px;background:none;border:none;border-radius:var(--radius-sm);color:inherit;font-size:22px;line-height:1;cursor:pointer}
 
 /* Phones: the running total, in sight while the menu scrolls. */
+.op-peek-at{position:sticky;bottom:calc(88px + env(safe-area-inset-bottom));z-index:5;height:0}
+.op-peek.off,.op-acts.off{visibility:hidden;opacity:0}
 .op-peek{
-  position:sticky;bottom:calc(88px + env(safe-area-inset-bottom));z-index:5;display:flex;align-items:center;gap:12px;width:100%;min-height:52px;
-  margin-top:12px;padding:calc(4px + .32em) 16px 4px;border:none;border-radius:var(--radius);background:var(--text);color:var(--surface);
-  font-size:var(--fs-3);box-shadow:var(--shadow);cursor:pointer;touch-action:manipulation;
+  position:absolute;left:0;right:0;bottom:0;display:flex;align-items:stretch;min-height:52px;transition:opacity .15s,visibility .15s;
+  border-radius:var(--radius);background:var(--text);color:var(--surface);box-shadow:var(--shadow);
 }
+.op-peek button{
+  display:flex;align-items:center;gap:8px;min-width:0;padding:calc(4px + .32em) 12px 4px;border:none;border-radius:var(--radius);background:none;
+  color:inherit;font-size:var(--fs-3);white-space:nowrap;cursor:pointer;touch-action:manipulation;
+}
+.op-peek button:focus-visible{outline-color:var(--surface);outline-offset:-4px}
 .op-peek b{font-size:var(--fs-4);font-weight:700}
-.op-peek-go{display:flex;align-items:center;gap:4px;margin-left:auto;font-weight:600}
-.op-peek-go svg{transform:translateY(-.16em)}
+.op-peek svg{flex-shrink:0;transform:translateY(-.16em)}
+.op-peek-go{flex:1}
+.op-peek .op-peek-kot{border-left:1px solid color-mix(in srgb,var(--surface) 28%,transparent);border-radius:0 var(--radius) var(--radius) 0;font-weight:600}
 .ccard.sel,.op-bill{scroll-margin-top:calc(68px + env(safe-area-inset-top))}
 .tk-when.wait{color:var(--amber);font-weight:600}
 .keys{margin-top:8px;font-size:var(--fs-2);text-align:center}
@@ -668,6 +690,14 @@ kbd{display:inline-block;min-width:24px;margin-left:12px;padding:3px 6px 0;borde
 .btn.stf-add svg{transform:none}
 .cat-n,.cat-c,.menu-name,.menu-p,.mi-name,.mi-price,.qty,.ord,.ord-a,.side-lbl,.acct-name,.badge-admin,.badge-user,
 .mhdr-t,.led-amt,.stf-act span,.stf-who,.stf-when,.rank-name,.rank-val,.ttl,.panel-h{position:relative;top:.16em}
+
+/* Narrow phones: the dish gets its own line, or its name breaks in the middle of a word. */
+@media (max-width:359px){
+  .cur-order .li{flex-wrap:wrap}
+  .cur-order .ord{flex:1 0 100%}
+  .cur-order .ord-a{margin-left:auto}
+  .op-acts{gap:6px}
+}
 
 /* ── Tablet ─────────────────────────────────────────────────────────────── */
 @media (min-width:640px){
@@ -708,7 +738,7 @@ kbd{display:inline-block;min-width:24px;margin-left:12px;padding:3px 6px 0;borde
   .side-signout{width:100%;height:44px;justify-content:space-between;padding:0 14px 0 12px;font-size:var(--fs-3);font-weight:400}
   .side-signout .so-tx{display:inline;order:-1}
   .lbar{display:none}
-  .toasts{left:calc(var(--sidebar-w) + 32px);right:32px;bottom:24px}
+  .toasts{left:calc(var(--sidebar-w) + 32px);right:32px;top:auto;bottom:24px}
   .ccard.sel,.op-bill{scroll-margin-top:16px}
 
   .body{padding:24px 32px 48px}
@@ -723,7 +753,11 @@ kbd{display:inline-block;min-width:24px;margin-left:12px;padding:3px 6px 0;borde
   /* Orders */
   .tools .sortby{max-width:220px}
   .floor{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:20px;align-items:start}
-  .floor-pane{position:sticky;top:24px;background:var(--surface);border-radius:var(--radius);padding:20px;max-height:calc(100dvh - 48px);overflow-y:auto}
+  .floor-pane{position:sticky;top:24px;background:var(--surface);border-radius:var(--radius);padding:20px;max-height:calc(100dvh - 100px);overflow-y:auto}
+  .cats-bar{position:static;margin:0 0 8px;padding:0}
+  .cats{flex-wrap:wrap;padding:0;overflow:visible;-webkit-mask-image:none;mask-image:none}
+  .op-acts{bottom:-20px;margin:8px 0 -20px;padding:12px 0 20px;border-top:none}
+  .op-peek-at{bottom:0}
   .floor-pane.idle{display:flex;align-items:center;justify-content:center;min-height:320px;color:var(--text-2);background:none;border:1px dashed var(--border-strong)}
 
   .metrics{justify-content:start;gap:48px}
@@ -735,7 +769,7 @@ kbd{display:inline-block;min-width:24px;margin-left:12px;padding:3px 6px 0;borde
 @media (min-width:1240px){
   .op{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,380px);gap:0 32px;align-items:start}
   .op-head{grid-column:1/-1}
-  .op-pick{margin:0}
+  .op-pick{margin:0;position:sticky;top:0}
   .dash{grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
   .dash > *{grid-column:span 6}
   .dash > .day{grid-column:span 5}

@@ -27,3 +27,19 @@ test('values like {n} survive translation', () => {
   const holes = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
   assert.deepEqual(Object.keys(MR).filter((k) => holes(k) !== holes(MR[k])), []);
 });
+// Text put on the screen without t(). Left in English on purpose: the set-up screens, which
+// only the person installing the app sees, and the papers (the bill, and the receipt drawn on
+// the sign-in page).
+const ENGLISH = /Gavthan|Supabase|Create tables|INV-00412|^Total$|^Subtotal$|^Discount \(|^Adjustment$|^KOT, $|OAuth|Authorized JavaScript|Google Drive API|Client ID|googleClientId|WebSocket relay|^ws:|you@example|^Bluetooth$/;
+test('no text on the screen skips translation', () => {
+  const out = [];
+  for (const [i, line] of code.split('\n').entries()) {
+    if (/translate:'no'/.test(line)) continue;
+    for (const re of [
+      new RegExp(String.raw`(?:placeholder|'aria-label'|(?<!ask(?:For)?\(\{)title):(?:${str})(?=[,}])`, 'g'),
+      new RegExp(String.raw`(?<![\w.])setMsg\((?:${str})(?=[,)])`, 'g'),
+      new RegExp(String.raw`(?<![\w.])h\('\w+',(?:null|\{[^{}]*\}),(?:${str})(?=[,)+])`, 'g'),
+    ]) for (const m of line.matchAll(re)) out.push(m[1] || m[2]);
+  }
+  assert.deepEqual([...new Set(out)].filter((s) => /[a-z]{2}/i.test(s) && !ENGLISH.test(s)), []);
+});

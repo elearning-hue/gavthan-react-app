@@ -3,14 +3,12 @@
 A restaurant billing app for in-house & takeaway dining: take orders, apply
 discounts/adjustments, settle with sequential invoice numbers, and print/share
 bills (thermal Bluetooth/USB, PDF, JPEG, WhatsApp, SMS). Built as a React + Vite
-PWA on Supabase, and packaged as a native Android app via Capacitor. The same
-`src/` powers both the web and Android builds.
+PWA on Supabase. [`ANDROID-SYNC.md`](./ANDROID-SYNC.md) covers the Android app.
 
 - **Frontend:** React 18 (via `React.createElement` — no JSX) + Vite, single-file
   app in `src/app.js`, styles in `src/styles.css`.
 - **Backend:** Supabase — Auth (email/password), Postgres tables (`mh_*`), and two
   Edge Functions (`user-admin`, `drive-token`) that hold the service-role secrets.
-- **Android:** Capacitor wrapper (`android/`, `capacitor.config.json`).
 
 ## Features
 
@@ -49,13 +47,15 @@ PWA on Supabase, and packaged as a native Android app via Capacitor. The same
 
 ## Security (required setup)
 
-The app relies on Supabase **Row Level Security**. After creating the tables you
-**must** run [`SECURITY-MIGRATION.sql`](./SECURITY-MIGRATION.sql) in the Supabase
-SQL Editor. It:
+The app relies on Supabase **Row Level Security**. The script that sets it up,
+`SECURITY-MIGRATION.sql`, is **not in this repository**. A new database needs all of this
+before anyone signs in, and the live one should be checked against it:
 
-- enables RLS + `authenticated`-only policies on all `mh_*` tables;
-- adds the atomic `next_bill_no()` function + a unique index on `mh_customers.bill_no`;
-- blocks direct client changes to `mh_users.role/active/email` (a trigger), so all
+- RLS enabled, with `authenticated`-only policies, on all `mh_*` tables;
+- the atomic `next_bill_no()` function and a unique index on `mh_customers.bill_no`;
+- an `updated_at` column on `mh_customers`: every write to an order is refused if it has
+  changed since it was read;
+- a trigger that blocks direct client changes to `mh_users.role/active/email` (a trigger), so all
   privilege changes go through the `user-admin` Edge Function.
 
 > Do **not** disable RLS. The in-app Setup screen intentionally no longer ships
@@ -96,7 +96,6 @@ Config is read from `window.GH_CONFIG` / `window.GH_ADMINS`, populated by
 | `VITE_SUPABASE_ANON_KEY` | Supabase anon key (public by design) |
 | `VITE_UPI_ID` | Fallback UPI VPA (`name@bank`), used only until a UPI QR is uploaded in Settings |
 | `VITE_HOTEL_NAME` | Business name shown on bills |
-| `VITE_PARTNER_DISCOUNT` | Default partner discount % |
 | `VITE_GOOGLE_CLIENT_ID` | Google OAuth client id (Drive backup) |
 | `VITE_ADMIN_EMAILS` | Comma-separated seeded super-admin emails |
 
@@ -130,12 +129,8 @@ differs from `gavthan-react-app`, update `base` in `vite.config.js`.
 
 ## Build — Android (Capacitor)
 
-```bash
-npm run android:build   # vite build with DEPLOY_TARGET=android (relative asset paths)
-npm run android:sync    # build + npx cap sync android
-npm run android:open    # open in Android Studio
-npm run android:run     # build, sync, run on device/emulator
-```
+There are no Android commands in `package.json` and no `capacitor.config.json` here, so the
+Android app cannot be built from this repository alone.
 
 > **WebView note:** the packaged Android app is a stock WebView. Browser-only
 > features — `window.print()`, `<a download>` (Save PDF/JPEG, backup, Excel), and
@@ -148,7 +143,6 @@ npm run android:run     # build, sync, run on device/emulator
 
 ```
 index.html               # Vite root: favicon, Google Identity script, #root
-SECURITY-MIGRATION.sql    # REQUIRED — RLS, policies, next_bill_no(), guards
 SECURITY-LOGIN-RATELIMIT.sql # Recommended — server-side failed-login lockout
 DESIGN_CHANGES.md         # UI-revamp reference (tokens, components, spatial layer)
 public/favicon.svg        # app tab icon
@@ -164,7 +158,6 @@ src/
   thermal-print.js        # ESC/POS encoder + Bluetooth/WebSocket/network transport
   styles.css              # all styles + theme tokens (light/dark)
 test/                     # npm test
-android/                  # Capacitor Android project
 ```
 
 ## Notes

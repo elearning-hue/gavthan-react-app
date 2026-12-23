@@ -132,12 +132,12 @@ test('orders settled or deleted elsewhere leave the open list', async (t) => {
 });
 test('a delete stays deleted, and a refused delete is reported', async (t) => {
   const s = await open([row('a'), row('bb')]); t.after(s.st.stop);
-  await s.st.remove('a'); await s.st.refresh(true);
+  await s.st.remove('a', s.get('a')); await s.st.refresh(true);
   assert.equal(s.get('a'), undefined);
   const keep = s.db.tables.mh_customers;
   const from = s.db.from;
   s.db.from = (name) => { const q = from(name); q.delete = () => q.in('id', []); return q; }; // row security: 0 rows
-  await assert.rejects(s.st.remove('bb'), { code: 'refused' });
+  await assert.rejects(s.st.remove('bb', s.get('bb')), { code: 'refused' });
   assert.equal(keep.length, 1);
 });
 test('an unchanged refresh does not redraw', async (t) => {
@@ -206,4 +206,138 @@ test('a KOT mark that arrives after settling is dropped quietly', async (t) => {
   assert.equal(s.notes.length, 0);
   assert.equal(s.st.view.changes, 0);
   assert.equal(s.srv('a').items[0].kot, undefined);
+});
+
+// ── Two devices, two tabs, lost answers ──
+async function pair(rows) {
+  const a = await open(rows); const b = await open(null, { db: a.db });
+  return { a, b, stop: () => { a.st.stop(); b.st.stop(); } };
+}
+const total = (r) => finalTotal(r);
+test('deleting an order that was settled meanwhile leaves the bill alone', async (t) => {
+  const { a, b, stop } = await pair([row('a')]); t.after(stop);
+  await a.st.change('a', add()); await b.st.refresh();
+  const seen = a.get('a');
+  await b.st.settle('a', settled, 60);
+  await assert.rejects(a.st.remove('a', seen), { code: 'closed', message: 'settled' });
+  assert.equal(a.srv('a').status, 'settled');
+  assert.equal(a.get('a').status, 'settled');
+});
+test('deleting an order that grew meanwhile asks again', async (t) => {
+  const { a, b, stop } = await pair([row('a')]); t.after(stop);
+  const seen = a.get('a');
+  await b.st.change('a', add());
+  await assert.rejects(a.st.remove('a', seen), { code: 'changed' });
+  assert.equal(a.srv('a').items.length, 1);
+});
+test('an order made offline and never sent can be deleted offline', async (t) => {
+  const s = await open([]); t.after(s.st.stop);
+  s.db.down = true;
+  await s.st.change('n', { type: 'create', row: row('n') });
+  await s.st.remove('n', s.get('n'));
+  assert.equal(s.st.view.changes, 0);
+  assert.equal(s.get('n'), undefined);
+});
+test('a dish added while the bill number is drawn stops the settle, and the number is used next', async (t) => {
+  const { a, b, stop } = await pair([row('a')]); t.after(stop);
+  await a.st.change('a', add()); await b.st.refresh();
+  const rpc = a.db.rpc; let once = true;
+  a.db.rpc = async (f) => { const r = await rpc(f); if (once) { once = false; await b.st.change('a', add()); } return r; };
+  await assert.rejects(a.st.settle('a', settled, 60), { code: 'changed' });
+  assert.equal(a.srv('a').status, 'active');
+  const bill = await a.st.settle('a', settled, 120);
+  assert.deepEqual([bill.bill_no, total(bill), a.db.nextBill], [401, 120, 402]);
+});
+test('a kitchen mark while the bill number is drawn does not stop the settle', async (t) => {
+  const { a, b, stop } = await pair([row('a')]); t.after(stop);
+  await a.st.change('a', add()); await b.st.refresh();
+  const rpc = a.db.rpc;
+  a.db.rpc = async (f) => { const r = await rpc(f); await b.st.change('a', kotSent(b.get('a'))); return r; };
+  assert.equal((await a.st.settle('a', settled, 60)).bill_no, 401);
+});
+for (const [name, clock] of [['a stopped clock', () => 1e12], ['a clock an hour behind', () => Date.now() - 36e5]]) {
+  test('both dishes survive when two devices write at once, with ' + name, async (t) => {
+    const db = fakeDb({ mh_customers: [row('a', { updated_at: new Date(1e12).toISOString() })] }); db.delay = 3;
+    const mk = () => createStore({ db, uid: 'u', disk: fakeDisk(), onChange() {}, onNotice() {}, now: clock });
+    const a = mk(), b = mk(); t.after(() => { a.stop(); b.stop(); });
+    a.start(); b.start(); await a.refresh(); await b.refresh();
+    await Promise.all([a.change('a', add()), b.change('a', add({ ...poha, id: 'm2' })), a.change('a', add())]);
+    assert.equal(db.tables.mh_customers[0].items.reduce((n, i) => n + i.qty, 0), 3);
+  });
+}
+test('a second tab does not resend what the first already sent and corrected', async (t) => {
+  const a = await open([row('a')]); a.db.down = true;
+  await a.st.change('a', { type: 'patch', fields: { discount_on: true, discount_pct: 50 } });
+  await a.st.change('a', add());
+  const b = createStore({ db: a.db, uid: 'u', disk: a.disk, onChange() {}, onNotice() {} });
+  t.after(() => { a.st.stop(); b.stop(); });
+  b.start(); await b.refresh();
+  assert.equal(b.view.changes, 2);
+  a.db.down = false; await a.st.flush();
+  await a.st.change('a', { type: 'patch', fields: { discount_on: false, discount_pct: 0 } });
+  await a.st.change('a', removalOf(a.get('a'), 'm1'));
+  await b.flush(); await b.refresh();
+  assert.equal(a.srv('a').discount_pct, 0);
+  assert.equal(a.srv('a').items.length, 0);
+  assert.equal(b.view.changes, 0);
+});
+test('a lost answer is recognised, and what others did since stays', async (t) => {
+  const { a, b, stop } = await pair([row('a')]); t.after(stop);
+  a.db.loseReply = true;
+  await a.st.change('a', add());
+  assert.equal(a.st.view.changes, 1);
+  await a.st.refresh(); // the server shows it: it arrived
+  assert.equal(a.st.view.changes, 0);
+  await b.st.refresh(); await b.st.change('a', removalOf(b.get('a'), 'm1'));
+  await a.st.flush(); await a.st.refresh();
+  assert.equal(a.srv('a').items.length, 0);
+});
+test('when it cannot be known whether a change arrived, the person is told to check', async (t) => {
+  const { a, b, stop } = await pair([row('a')]); t.after(stop);
+  a.db.loseReply = true;
+  await a.st.change('a', add());
+  await b.st.refresh(); await b.st.change('a', removalOf(b.get('a'), 'm1'));
+  await a.st.flush();
+  assert.deepEqual(a.notes.map((n) => n.type), ['check']);
+});
+test('a plain reconnect raises no question', async (t) => {
+  const { a, b, stop } = await pair([row('a')]); t.after(stop);
+  a.db.down = true; await a.st.change('a', add()); a.db.down = false;
+  await b.st.change('a', add());
+  await a.st.flush();
+  assert.equal(a.srv('a').items[0].qty, 2);
+  assert.equal(a.notes.length, 0);
+});
+test('one refused change does not take the others with it, and is named', async (t) => {
+  const s = await open([row('a')]); t.after(s.st.stop);
+  const from = s.db.from;
+  s.db.from = (name) => {
+    const q = from(name), up = q.update, then = q.then; let bad = false;
+    q.update = (v) => { bad = v.discount_pct === 10; return up(v); };
+    q.then = (x, y) => (bad ? Promise.resolve({ data: null, error: { message: 'invalid input' }, status: 400 }).then(x, y) : then(x, y));
+    return q;
+  };
+  s.db.delay = 3;
+  const p = s.st.change('a', add());
+  s.st.change('a', { type: 'patch', fields: { discount_on: true, discount_pct: 10 } }); s.st.change('a', add());
+  await p;
+  assert.equal(s.srv('a').items[0].qty, 2);
+  assert.deepEqual(s.notes.map((n) => [n.type, n.lost.map((c) => c.type)]), [['error', ['patch']]]);
+});
+test('two devices that print the same new items are told so; repeats are not', async (t) => {
+  const { a, b, stop } = await pair([row('a')]); t.after(stop);
+  await a.st.change('a', add()); await b.st.refresh();
+  const mine = kotSent(a.get('a')), theirs = kotSent(b.get('a'));
+  await a.st.change('a', mine); await b.st.change('a', theirs);
+  assert.deepEqual([a.notes.length, b.notes.map((n) => n.type)], [0, ['twice']]);
+  await b.st.refresh(); await b.st.change('a', add()); await b.st.change('a', kotSent(b.get('a')));
+  assert.equal(b.notes.length, 1);
+});
+test('pull brings one order up to date', async (t) => {
+  const { a, b, stop } = await pair([row('a')]); t.after(stop);
+  await b.st.change('a', add());
+  assert.equal(await a.st.pull('a'), true);
+  assert.equal(a.get('a').items[0].qty, 1);
+  a.db.down = true;
+  assert.equal(await a.st.pull('a'), false);
 });

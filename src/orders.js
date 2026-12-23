@@ -58,9 +58,17 @@ export function kotStarted(order) {
 }
 // The change that records everything now on this order as sent to the kitchen.
 export function kotSent(order) {
-  var sent = {};
+  var sent = {}, fresh = {};
   (order.items || []).forEach(function (it) { sent[it.id] = units(it); });
-  return { type: 'kot', sent: sent };
+  kotNew(order).forEach(function (it) { fresh[it.id] = it.times; });
+  return { type: 'kot', sent: sent, fresh: fresh };
+}
+// Units this ticket carried as new that `order` already lists as sent: printed twice.
+export function kotOverlap(order, ch) {
+  return (order.items || []).reduce(function (out, it) {
+    var had = it.kot || [];
+    return out.concat(((ch.fresh || {})[it.id] || []).filter(function (x) { return had.indexOf(x) !== -1; }));
+  }, []);
 }
 
 // A time no other unit from this device has. The time doubles as the unit's identity:
@@ -76,10 +84,12 @@ export function stamp(now) {
 // {type:'add',    item, at}            one more of an item
 // {type:'remove', mid, at}             one fewer; `at` is the unit taken off
 // {type:'patch',  fields}              name, phone, discount, adjustment, reason
-// {type:'kot',    sent}                units printed for the kitchen, by item id
+// {type:'kot',    sent, fresh}         units printed for the kitchen, by item id; `fresh` are
+//                                      those the ticket carried as new
 //
-// Applying a change that has already been applied leaves the order as it was. That is
-// what makes it safe to resend after a lost reply.
+// Applying a change twice in a row is the same as once, which is what makes resending after
+// a lost reply safe. It is not safe once someone has corrected the order in between; store.js
+// watches for that.
 export function applyChange(order, ch) {
   if (ch.type === 'create') return order || Object.assign({}, ch.row);
   if (!order) return order;

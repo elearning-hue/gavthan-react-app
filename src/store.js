@@ -11,9 +11,10 @@
 // The screen shows `server rows + unsent changes` (see orders.js), so a refresh that
 // arrives in the middle of typing never makes a number jump back.
 //
-// No React in here. `db` is a supabase-js client, `disk` a localStorage-like object.
+// No React in here. `db` is a supabase-js client, `disk` a localStorage-like object, `lock`
+// lets one browser tab send at a time (tabs share the disk, so they share unsent changes).
 // ============================================================================
-import { applyChanges, finalTotal } from './orders.js';
+import { applyChanges, finalTotal, kotOverlap } from './orders.js';
 
 const TABLE = 'mh_customers';
 const PAGE = 1000;               // PostgREST returns at most this many rows per request
@@ -41,7 +42,7 @@ const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const tidy = (row) => (row.items ? row : Object.assign({}, row, { items: [] }));
 const newest = (a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0);
 
-export function createStore({ db, signedIn, uid, disk, onChange, onNotice, now = Date.now }) {
+export function createStore({ db, signedIn, uid, disk, onChange, onNotice, now = Date.now, lock = (name, fn) => fn() }) {
   const CH = 'gv-ch:' + uid + ':', CACHE = 'gv-open:' + uid;
   let rows = new Map();     // id → row as last seen on the server
   let queue = [];           // unsent changes, oldest first: {key, cid, ...change}
@@ -52,7 +53,7 @@ export function createStore({ db, signedIn, uid, disk, onChange, onNotice, now =
   let timers = [], lastToday = 0, lastAll = 0, view = null, saveT = 0;
 
   // ── Disk: every call may throw (private mode, full), and none is essential ──
-  const put = (k, v) => { try { disk.setItem(k, JSON.stringify(v)); } catch { /* memory only */ } };
+  const put = (k, v) => { try { disk.setItem(k, JSON.stringify(v)); return true; } catch { return false; /* memory only */ } };
   const del = (k) => { try { disk.removeItem(k); } catch { /* nothing to do */ } };
   const get = (k) => { try { return JSON.parse(disk.getItem(k)); } catch { return null; } };
   function restore() {
@@ -61,10 +62,17 @@ export function createStore({ db, signedIn, uid, disk, onChange, onNotice, now =
     try {
       for (let i = 0; i < disk.length; i++) {
         const k = disk.key(i);
-        if (k && k.indexOf(CH) === 0) { const c = get(k); if (c) queue.push(Object.assign(c, { key: k })); }
+        if (k && k.indexOf(CH) === 0) { const c = get(k); if (c) queue.push(Object.assign(c, { key: k, kept: true })); }
       }
     } catch { /* memory only */ }
     queue.sort((a, b) => (a.key < b.key ? -1 : 1));
+  }
+  // Another tab has sent what is gone from the disk. Sending it again here would undo
+  // whatever was corrected since.
+  function dropSent() {
+    const gone = (c) => { try { return c.kept && disk.getItem(c.key) === null; } catch { return false; } };
+    if (queue.some(gone)) { queue = queue.filter((c) => !gone(c)); return true; }
+    return false;
   }
 
   // ── What the screen sees ──
@@ -118,7 +126,16 @@ export function createStore({ db, signedIn, uid, disk, onChange, onNotice, now =
     list.forEach((r) => {
       if ((touched.get(r.id) || 0) > asked) return;
       if (!same(rows.get(r.id), r)) rows.set(r.id, r);
+      if (!sending.has(r.id)) arrived(r);
     });
+  }
+  // A change whose answer was lost, but which the server shows: it did arrive. Forget it now,
+  // or a later retry would undo what others did to the order in the meantime.
+  function arrived(row) {
+    const tried = queue.filter((c) => c.cid === row.id && c.tried);
+    if (!tried.length) return;
+    if (same(applyChanges(row, tried), row)) settleQueue(tried);
+    else if (tried[0].type === 'create') settleQueue([tried[0]]);
   }
   function dropMissing(list, asked, test) {
     const ids = new Set(list.map((r) => r.id));
@@ -158,11 +175,22 @@ export function createStore({ db, signedIn, uid, disk, onChange, onNotice, now =
     ready = whole = true; lastAll = lastToday = now();
   }
 
+  // One order, now. For a moment when a few seconds old is too old, such as a kitchen ticket.
+  async function pull(cid) {
+    const asked = ++tick;
+    try {
+      const list = await read((q) => q.eq('id', cid));
+      take(list, asked); emit();
+      return true;
+    } catch (e) { if (e.code === 'offline') setOnline(false); return false; }
+  }
+
   let busy = null;
   function refresh(all) {
     if (busy) return all ? busy.then(() => refresh(true)) : busy;
     busy = (async () => {
       try {
+        dropSent();
         if (!ready) { await readOpen(); emit(); } // tables first, history after
         if (all || !whole || now() - lastAll > ALL_EVERY) await readAll();
         else { await readOpen(); if (now() - lastToday > TODAY_EVERY) await readToday(); }
@@ -182,7 +210,7 @@ export function createStore({ db, signedIn, uid, disk, onChange, onNotice, now =
   function change(cid, ch) {
     const key = CH + String(now()).padStart(14, '0') + '-' + String(seq++).padStart(6, '0') + '-' + cid;
     const c = Object.assign({ cid, key }, ch);
-    put(key, c);
+    c.kept = put(key, c);
     queue.push(c); emit();
     return send(cid);
   }
@@ -195,20 +223,40 @@ export function createStore({ db, signedIn, uid, disk, onChange, onNotice, now =
   function send(cid) {
     if (sending.has(cid)) return sending.get(cid);
     const p = (async () => {
+      const lost = [];
+      let fault = null, seen = null, single = false;
       try {
-        let list;
-        while (!stopped && (list = queue.filter((c) => c.cid === cid)).length) await write(cid, list);
+        for (;;) {
+          let list = [];
+          try {
+            const more = await lock('gv-send:' + uid + ':' + cid, async () => {
+              if (dropSent()) emit();
+              list = queue.filter((c) => c.cid === cid);
+              if (stopped || !list.length) return false;
+              if (single) list = list.slice(0, 1);
+              await write(cid, list);
+              return true;
+            });
+            if (!more) break;
+          } catch (e) {
+            if (e.code === 'offline' || !list.length) { setOnline(false); later(); return false; }
+            // One bad change must not take the good ones with it: send them one at a time.
+            if (e.code === 'refused' && list.length > 1) { single = true; continue; }
+            // Nothing more can be saved on a closed order, or on one that was never made.
+            if (e.code === 'closed' || list[0].type === 'create') list = queue.filter((c) => c.cid === cid);
+            fault = e; seen = rows.get(cid) || applyChanges(null, list);
+            lost.push(...list); settleQueue(list); emit();
+          }
+        }
         retry = 0; setOnline(true);
-        return true;
-      } catch (e) {
-        if (e.code === 'offline') { setOnline(false); later(); return false; }
-        const list = queue.filter((c) => c.cid === cid);
-        const seen = rows.get(cid) || applyChanges(null, list);
-        settleQueue(list); emit();
-        onNotice({ type: e.code === 'closed' ? 'closed' : 'error', message: e.message, order: seen });
-        refresh();
-        return false;
-      } finally { sending.delete(cid); }
+        return !fault;
+      } finally {
+        sending.delete(cid);
+        if (fault) {
+          onNotice({ type: fault.code === 'closed' ? 'closed' : 'error', message: fault.message, order: seen, lost });
+          refresh();
+        }
+      }
     })();
     sending.set(cid, p);
     return p;
@@ -219,8 +267,19 @@ export function createStore({ db, signedIn, uid, disk, onChange, onNotice, now =
     rows.set(cid, tidy(row)); touched.set(cid, ++tick);
     settleQueue(list); emit();
   }
+  // The version of a row that this write replaces, and the one it makes. Always later than
+  // the last, so two writes in the same millisecond, or a device whose clock is behind,
+  // cannot pass for the same version.
+  const at = (q, row) => (row.updated_at ? q.eq('updated_at', row.updated_at) : q.is('updated_at', null));
+  const nextStamp = (row) => new Date(Math.max(now(), (Date.parse(row.updated_at) || 0) + 1)).toISOString();
+  // Remember that these went out, on what version, in case the answer never comes.
+  function trying(list, base, stamp) {
+    list.forEach((c) => { c.tried = { base, stamp }; if (c.kept) put(c.key, c); });
+  }
+  const sameTime = (a, b) => (a || null) === (b || null) || (!!a && !!b && Date.parse(a) === Date.parse(b));
+
   async function write(cid, list) {
-    let before = null;
+    let before = null, checked = false, told = false;
     for (let tries = 0; tries < 8; tries++) {
       await session();
       const cur = await one(db.from(TABLE).select('*').eq('id', cid).maybeSingle());
@@ -234,30 +293,48 @@ export function createStore({ db, signedIn, uid, disk, onChange, onNotice, now =
         const first = list[0];
         if (first.type !== 'create') throw new SyncError('closed', 'deleted');
         const row = applyChanges(null, list);
+        row.updated_at = nextStamp(row);
+        trying(list, null, row.updated_at);
         const r = await db.from(TABLE).insert(row).select('*');
         if (r.error && String(r.error.code) === '23505') continue; // our first try did arrive
         if (r.error) throw fail(r);
         saved = (r.data && r.data[0]) || row;
       } else {
+        // Our own unanswered write is the version we see now: it did arrive.
+        const mine = list.filter((c) => c.tried && c.tried.stamp && sameTime(c.tried.stamp, cur.updated_at));
+        if (mine.length) {
+          done(cid, cur, mine);
+          list = list.filter((c) => !mine.includes(c));
+          if (!list.length) return;
+        }
+        // The kitchen mark lists what this device's ticket carried. Already marked means that
+        // another device printed the same units.
+        if (!told && list.some((c) => c.type === 'kot' && !(c.tried && c.tried.stamp) && kotOverlap(cur, c).length)) {
+          told = true; onNotice({ type: 'twice', order: cur });
+        }
         const next = applyChanges(cur, list);
         // Nothing left to do: an earlier try arrived and only its reply was lost.
         if (same(next, cur)) { done(cid, cur, list); return; }
         if (cur.status !== 'active') throw new SyncError('closed', 'settled');
+        // Sent before without an answer, and someone else has written since. If ours did arrive,
+        // they may have changed it back, and this would redo it. Only a person can tell.
+        const old = list.find((c) => c.tried && c.type !== 'create' && c.type !== 'kot');
+        if (!checked && old && old.tried.stamp && !sameTime(cur.updated_at, old.tried.base)) onNotice({ type: 'check', order: cur });
+        checked = true;
         const fields = {};
         list.forEach((c) => {
           if (c.type === 'patch') Object.keys(c.fields).forEach((k) => { fields[k] = next[k]; });
           else fields.items = next.items || [];
         });
         // Write only if nobody else wrote since we read; otherwise read again and redo.
-        const stamped = 'updated_at' in cur;
-        if (stamped) fields.updated_at = new Date(now()).toISOString();
-        let q = db.from(TABLE).update(fields).eq('id', cid).eq('status', 'active');
-        if (stamped) q = cur.updated_at ? q.eq('updated_at', cur.updated_at) : q.is('updated_at', null);
-        const data = await one(q.select('*'));
+        fields.updated_at = nextStamp(cur);
+        trying(list, cur.updated_at || null, fields.updated_at);
+        const data = await one(at(db.from(TABLE).update(fields).eq('id', cid).eq('status', 'active'), cur).select('*'));
         if (!data || !data.length) {
           // Nothing written though nobody touched the row: the database does not allow it.
           if (before && same(before, cur)) throw new SyncError('refused', 'You are not allowed to change this order.');
           before = cur;
+          trying(list, null, null); // answered: not written
           continue;
         }
         saved = data[0];
@@ -276,7 +353,9 @@ export function createStore({ db, signedIn, uid, disk, onChange, onNotice, now =
     retryT = setTimeout(flush, Math.min(RETRY_MAX, RETRY_MIN * Math.pow(2, retry++)));
   }
 
-  // Settle once, with one bill number, for the amount the cashier agreed to.
+  // Settle once, with one bill number, for the amount the cashier agreed to. A number that was
+  // drawn but not used is kept for the next try on the same order, so none goes missing.
+  const drawn = new Map();
   async function settle(cid, settledAt, expected) {
     await send(cid);
     if (queue.some((c) => c.cid === cid)) throw new SyncError('offline', 'No connection to the server.');
@@ -289,40 +368,64 @@ export function createStore({ db, signedIn, uid, disk, onChange, onNotice, now =
     if (cur.status !== 'active') throw new SyncError('closed', 'settled');
     if (finalTotal(cur) !== expected) throw new SyncError('changed', 'The order changed on another device.');
 
-    const no = await one(db.rpc('next_bill_no'));
+    const no = drawn.get(cid) || await one(db.rpc('next_bill_no'));
+    drawn.set(cid, no);
     let fault;
     for (let tries = 0; tries < 3; tries++) {
-      const r = await db.from(TABLE).update({ status: 'settled', settled_at: settledAt, bill_no: no })
-        .eq('id', cid).eq('status', 'active').select('*');
-      if (!r.error && r.data && r.data.length) return keep(r.data[0]);
-      if (r.error && !isNetworkFault(r)) throw fail(r);
+      const r = await at(db.from(TABLE).update({ status: 'settled', settled_at: settledAt, bill_no: no, updated_at: nextStamp(cur) })
+        .eq('id', cid).eq('status', 'active'), cur).select('*');
+      if (!r.error && r.data && r.data.length) { drawn.delete(cid); return keep(r.data[0]); }
+      if (r.error && !isNetworkFault(r)) { drawn.delete(cid); throw fail(r); }
       // No row, or no reply: ask what the bill looks like now.
       const chk = await db.from(TABLE).select('*').eq('id', cid).maybeSingle();
       if (!chk.error && chk.data && chk.data.status === 'settled') {
         const row = keep(chk.data);
+        drawn.delete(cid);
         if (String(row.bill_no) === String(no)) return row; // it did arrive
         throw new SyncError('closed', 'settled');
       }
-      if (!chk.error && !chk.data) throw new SyncError('closed', 'deleted');
+      if (!chk.error && !chk.data) { rows.delete(cid); emit(); throw new SyncError('closed', 'deleted'); }
+      if (!chk.error) {
+        // Still open, and changed under us: only go on if the amount is the one agreed to.
+        const was = cur;
+        cur = keep(chk.data);
+        if (finalTotal(cur) !== expected) throw new SyncError('changed', 'The order changed on another device.');
+        if (!r.error && same(was, cur)) throw new SyncError('refused', 'You are not allowed to settle this order.');
+      }
       fault = r.error ? r : { error: { message: 'network' } };
       await new Promise((ok) => setTimeout(ok, 400 * (tries + 1)));
     }
     setOnline(false);
     throw fail(fault);
   }
-  async function remove(cid) {
-    const waiting = queue.filter((c) => c.cid === cid);
+  // Delete what the person was looking at: `seen` is the order as it was on their screen. An
+  // order that was settled, or whose amount changed, since then is left alone.
+  async function remove(cid, seen) {
     if (sending.has(cid)) await sending.get(cid);
-    await session();
-    if (rows.has(cid) || !waiting.length || waiting[0].type !== 'create') {
-      const r = await db.from(TABLE).delete().eq('id', cid).select('id');
-      if (r.error) { if (isNetworkFault(r)) setOnline(false); throw fail(r); }
-      // The database hides a refused delete: it answers "0 rows", not an error.
-      if (!r.data || !r.data.length) {
-        const still = await one(db.from(TABLE).select('id').eq('id', cid).maybeSingle());
-        if (still) throw new SyncError('refused', 'You are not allowed to delete this order.');
+    const waiting = queue.filter((c) => c.cid === cid);
+    // Made here and never sent: there is nothing on the server to ask about.
+    const local = !rows.has(cid) && waiting.length && waiting[0].type === 'create' && !waiting[0].tried;
+    if (!local) {
+      await session();
+      const readRow = () => one(db.from(TABLE).select('*').eq('id', cid).maybeSingle());
+      const check = (cur) => {
+        rows.set(cid, tidy(cur)); touched.set(cid, ++tick); emit();
+        if (cur.status !== seen.status) throw new SyncError('closed', 'settled');
+        if (finalTotal(applyChanges(cur, waiting)) !== finalTotal(seen)) throw new SyncError('changed', 'The order changed on another device.');
+      };
+      let cur = await readRow();
+      for (let tries = 0; cur; tries++) {
+        check(cur);
+        const r = await at(db.from(TABLE).delete().eq('id', cid).eq('status', cur.status), cur).select('id');
+        if (r.error) { if (isNetworkFault(r)) setOnline(false); throw fail(r); }
+        if (r.data && r.data.length) break;
+        // The database hides a refused delete: it answers "0 rows", not an error.
+        const was = cur;
+        cur = await readRow();
+        if (cur && (same(was, cur) || tries > 4)) throw new SyncError('refused', 'You are not allowed to delete this order.');
       }
     }
+    drawn.delete(cid);
     settleQueue(queue.filter((c) => c.cid === cid));
     touched.set(cid, ++tick); rows.delete(cid); emit();
   }
@@ -340,7 +443,7 @@ export function createStore({ db, signedIn, uid, disk, onChange, onNotice, now =
       timers.push(setInterval(() => { if (typeof document === 'undefined' || !document.hidden) refresh(); }, OPEN_EVERY));
     },
     stop() { stopped = true; timers.forEach(clearInterval); clearTimeout(retryT); clearTimeout(saveT); },
-    refresh, flush, change, settle, remove, amend,
+    refresh, flush, change, settle, remove, amend, pull,
     get view() { return view; },
   };
 }

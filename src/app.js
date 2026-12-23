@@ -49,7 +49,6 @@ var SUPABASE_URL    = (window.GH_CONFIG||{}).supabaseUrl  || '';
 var SUPABASE_KEY    = (window.GH_CONFIG||{}).supabaseKey  || '';
 var UPI_ID          = (window.GH_CONFIG||{}).upiId        || '';
 var HOTEL_NAME      = (window.GH_CONFIG||{}).hotelName    || 'Gavthan';
-var PARTNER_DISCOUNT= Number((window.GH_CONFIG||{}).partnerDiscount)||0;
 var GOOGLE_CLIENT_ID= (window.GH_CONFIG||{}).googleClientId  || '';
 var ADMIN_EMAILS    = ((window.GH_ADMINS)||[]).map(function(e){return e.toLowerCase();});
 
@@ -476,7 +475,7 @@ var MR={
   'Popup blocked. The receipt was downloaded instead: open it and print from your browser.':'पॉपअप बंद आहे. पावती डाउनलोड झाली आहे; ती उघडून ब्राउझरमधून प्रिंट करा.',
   'Settings could not be saved. Try again.':'सेटिंग्ज सेव्ह झाल्या नाहीत. पुन्हा प्रयत्न करा.',
   'No connection. Nothing was changed. Try again when you are back online.':'कनेक्शन नाही. काहीही बदललेले नाही. कनेक्शन आल्यावर पुन्हा प्रयत्न करा.',
-  'Someone changed this order on another device. Check the new total, then settle again.':'ही ऑर्डर दुसऱ्या डिव्हाइसवर बदलली आहे. नवीन एकूण रक्कम तपासा आणि पुन्हा सेटल करा.',
+  'Someone changed this order on another device. Check the new total, then try again.':'दुसऱ्या डिव्हाइसवर ही ऑर्डर बदलली गेली. नवीन एकूण तपासा आणि पुन्हा प्रयत्न करा.',
   'Error: {e}':'त्रुटी: {e}',
   'Enter your 10-digit mobile number and password.':'तुमचा 10 अंकी मोबाइल नंबर आणि पासवर्ड टाका.',
   'Email and password required.':'ईमेल आणि पासवर्ड आवश्यक आहे.',
@@ -495,7 +494,7 @@ var MR={
   'A Reason is required when Discount or Adjustment is applied. Please fill the Reason field.':'सूट किंवा फेरफार असल्यास कारण आवश्यक आहे. कृपया कारण लिहा.',
   'Settling needs a connection, because the bill number comes from the server. The order is safe on this device.':'बिल नंबर सर्व्हरवरून येतो, म्हणून सेटल करायला कनेक्शन लागते. ऑर्डर या डिव्हाइसवर सुरक्षित आहे.',
   'Settle {room} for {amt}?':'{room} चे {amt} चे बिल सेटल करायचे?',
-  '{who}, {n}. The bill gets its number and cannot be changed after this.':'{who}, {n}. बिलाला नंबर मिळेल आणि त्यानंतर ते बदलता येणार नाही.',
+  '{who}, {n}. The bill gets its number, and its items and amount are final after this.':'{who}, {n}. बिलाला नंबर मिळेल. त्यानंतर आयटम आणि रक्कम बदलता येणार नाही.',
   '{no} settled, {amt}.':'{no} सेटल झाले, {amt}.',
   'You can only delete your own orders. Ask an admin.':'तुम्ही फक्त स्वतःच्या ऑर्डर हटवू शकता. अ‍ॅडमिनला सांगा.',
   'Delete {what}?':'{what} हटवायचे?',
@@ -512,6 +511,49 @@ var MR={
   'Not sent yet: {n}.':'अजून पाठवायचे: {n}.',
   'You will be signed out in 1 minute. Tap anywhere to stay signed in.':'1 मिनिटात साइन आउट होईल. साइन इन राहण्यासाठी कुठेही टॅप करा.',
   'Not sent yet':'अजून पाठवले नाही',
+  '{who} was deleted on another device. Not saved: {what}.':'{who} दुसऱ्या डिव्हाइसवर हटवले गेले. सेव्ह झाले नाही: {what}.',
+  '{who} was already settled on another device. Not saved: {what}.':'{who} दुसऱ्या डिव्हाइसवर आधीच सेटल झाले. सेव्ह झाले नाही: {what}.',
+  '{who} was changed on another device while your connection was down. Check its items and discount.':'कनेक्शन नसताना {who} दुसऱ्या डिव्हाइसवर बदलले गेले. आयटम आणि सवलत तपासा.',
+  '{who}: another device printed these items at the same moment. Tell the kitchen to cook them once.':'{who}: दुसऱ्या डिव्हाइसने हेच आयटम त्याच वेळी प्रिंट केले. एकदाच बनवा असे किचनला सांगा.',
+  '{who}: not saved: {what}. {e}':'{who}: सेव्ह झाले नाही: {what}. {e}',
+  'You are not allowed to change this order.':'ही ऑर्डर बदलण्याची तुम्हाला परवानगी नाही.','You are not allowed to settle this order.':'ही ऑर्डर सेटल करण्याची तुम्हाला परवानगी नाही.',
+  'You are not allowed to delete this order.':'ही ऑर्डर हटवण्याची तुम्हाला परवानगी नाही.','This bill could not be changed.':'हे बिल बदलता आले नाही.',
+  'Sign out without a connection?':'कनेक्शन नसताना साइन आउट करायचे?','You cannot sign in again until the connection is back.':'कनेक्शन परत येईपर्यंत पुन्हा साइन इन करता येणार नाही.',
+  'Settling…':'सेटल होत आहे…','Deleting…':'हटवत आहे…','Checking…':'तपासत आहे…',
+  'Another device has just printed these items.':'दुसऱ्या डिव्हाइसने हे आयटम आत्ताच प्रिंट केले.',
+  'No connection, so another device may already have printed these. Ask before you print.':'कनेक्शन नाही, त्यामुळे दुसऱ्या डिव्हाइसने हे आधीच प्रिंट केले असू शकते. प्रिंट करण्याआधी विचारा.',
+  'Name and phone filled in. Now the room or table.':'नाव आणि फोन भरले. आता खोली किंवा टेबल लिहा.','Fill in the name and the room or table.':'नाव आणि खोली किंवा टेबल भरा.',
+  'The phone number needs 10 digits. You can also leave it empty.':'फोन नंबर 10 अंकी हवा. रिकामा ठेवला तरी चालेल.','Pick a bill date from {a} to {b}.':'{a} ते {b} मधील बिलाची तारीख निवडा.',
+  'Order started.':'ऑर्डर सुरू झाली.','Could not save. Check the connection and try again.':'सेव्ह झाले नाही. कनेक्शन तपासून पुन्हा प्रयत्न करा.',
+  'A bill can be dated back 15 days at most.':'बिलाची तारीख जास्तीत जास्त 15 दिवस मागची देता येते.','last here {when}':'शेवटची भेट {when}',
+  'Customer name':'ग्राहकाचे नाव','Room 5 or Table 3':'रूम 5 किंवा टेबल 3','10 digits':'10 अंक','Chrome on Android can fill this from your contacts.':'Android वरील Chrome हे तुमच्या संपर्कांमधून भरू शकते.',
+  'This bill will be dated {d}.':'या बिलावर {d} ही तारीख येईल.','Only an admin can change the bill date.':'बिलाची तारीख फक्त अ‍ॅडमिन बदलू शकतो.',
+  'This account is locked after {n} failed attempts. Another staff member can still sign in on this device.':'{n} चुकीच्या प्रयत्नांनंतर हे खाते लॉक होते. दुसरा कर्मचारी या डिव्हाइसवर साइन इन करू शकतो.',
+  'until this account can try again':'यानंतर हे खाते पुन्हा प्रयत्न करू शकेल',
+  'Main menu':'मुख्य मेनू',
+  'Pages':'पाने',
+  'From date':'या तारखेपासून',
+  'To date':'या तारखेपर्यंत',
+  'Month':'महिना',
+  'Year':'वर्ष',
+  'Category name':'श्रेणीचे नाव',
+  'Item name':'आयटमचे नाव',
+  'Sort customers':'ग्राहकांचा क्रम',
+  'visit':'भेट',
+  'visits':'भेटी',
+  '{n} settled':'{n} सेटल',
+  'Not for this account':'या खात्यासाठी नाही',
+  'Only the owner account can open these settings.':'ही सेटिंग्ज फक्त मालकाचे खाते उघडू शकते.',
+  'No accounts yet. Tap + to add one.':'अजून खाते नाही. जोडण्यासाठी + दाबा.',
+  'Set a new password':'नवीन पासवर्ड ठेवा',
+  'Password updated. Sign in with the new one.':'पासवर्ड बदलला. नवीन पासवर्डने साइन इन करा.',
+  'New password':'नवीन पासवर्ड',
+  'Same password again':'तोच पासवर्ड पुन्हा',
+  'At least 6 characters':'किमान 6 अक्षरे',
+  'Type it once more':'पुन्हा एकदा लिहा',
+  'This screen stopped working':'ही स्क्रीन बंद पडली',
+  'Saved orders are safe. Reload to carry on.':'सेव्ह केलेल्या ऑर्डर सुरक्षित आहेत. पुढे जाण्यासाठी रीलोड करा.',
+  'Fill in every field.':'सर्व माहिती भरा.','The password needs at least 6 characters.':'पासवर्ड किमान 6 अक्षरांचा हवा.',
   '{n} new':'{n} नवीन','New items':'नवीन पदार्थ','Whole order':'पूर्ण ऑर्डर','Print again':'पुन्हा प्रिंट करा',
   'Nothing new since the last KOT.':'शेवटच्या KOT नंतर काही नवीन नाही.',
   'Printing sends the whole order again, marked as a repeat.':'प्रिंट केल्यास पूर्ण ऑर्डर पुन्हा जाईल; त्यावर REPEAT लिहिलेले असेल.',
@@ -599,8 +641,8 @@ var MR={
   'Continue':'पुढे',
   'This order was deleted on another device.':'ही ऑर्डर दुसऱ्या डिव्हाइसवर हटवली आहे.',
   'This order was already settled on another device.':'ही ऑर्डर दुसऱ्या डिव्हाइसवर आधीच सेटल झाली आहे.',
-  '{who} was deleted on another device. Your last change was not saved.':'{who}: दुसऱ्या डिव्हाइसवर हटवले आहे. तुमचा शेवटचा बदल सेव्ह झाला नाही.',
-  '{who} was already settled on another device. Your last change was not saved.':'{who}: दुसऱ्या डिव्हाइसवर आधीच सेटल झाले आहे. तुमचा शेवटचा बदल सेव्ह झाला नाही.',
+  
+  
   'Your account has been removed. Contact your admin.':'तुमचे खाते काढले आहे. अ‍ॅडमिनशी संपर्क करा.',
   'Your account has been disabled. Contact your admin.':'तुमचे खाते बंद केले आहे. अ‍ॅडमिनशी संपर्क करा.',
   'Mobile number saved.':'मोबाइल नंबर सेव्ह झाला.',
@@ -648,6 +690,9 @@ function TranslateToggle(){
 // Time alone for today's orders; the date is added only when it is not today.
 function shortWhen(d){return new Date(d).toDateString()===new Date().toDateString()?timeOf(d):fmtDT(d);}
 function plural(n,one,many){return n+' '+t(n===1?one:many);}
+// What a typed discount or adjustment counts as. The limits on the inputs are advisory only.
+function pctOf(v){return Math.max(0,Math.min(100,Number(v)||0));}
+function adjOf(v){return Math.max(-1000000,Math.min(1000000,Number(v)||0));}
 function itemCount(c){return (c.items||[]).reduce(function(s,i){return s+(Number(i.qty)||0);},0);}
 function useWide(min){
   var q='(min-width:'+min+'px)';
@@ -875,11 +920,24 @@ function saveConfig(fields,tries){
   });
 }
 // What to tell staff when an order change does not go through.
+// What a list of refused changes was, in words: "+1 Poha, Discount".
+function lostText(list,order){
+  var out=[];
+  function add(s){if(s&&out.indexOf(s)===-1)out.push(s);}
+  list.forEach(function(c){
+    if(c.type==='add')add('+1 '+c.item.name);
+    else if(c.type==='remove'){var it=(order.items||[]).find(function(i){return i.id===c.mid;});add('−1 '+(it?it.name:t('item')));}
+    else if(c.type==='create')add(t('New order'));
+    else if(c.type==='kot')add('KOT');
+    else Object.keys(c.fields||{}).forEach(function(k){add(t(/^disc/.test(k)?'Discount':/^adj/.test(k)?'Adjustment':k==='reason'?'Reason':k==='phone'?'Phone':'Name'));});
+  });
+  return out.join(', ');
+}
 function syncText(e){
   if(e.code==='offline')return t('No connection. Nothing was changed. Try again when you are back online.');
-  if(e.code==='changed')return t('Someone changed this order on another device. Check the new total, then settle again.');
+  if(e.code==='changed')return t('Someone changed this order on another device. Check the new total, then try again.');
   if(e.code==='closed')return t(e.message==='deleted'?'This order was deleted on another device.':'This order was already settled on another device.');
-  return tf('Error: {e}',{e:e.message});
+  return tf('Error: {e}',{e:t(e.message)});
 }
 
 function loadMenu(){
@@ -1114,7 +1172,7 @@ function LoginScreen(){
   }
 
   return h('div',{className:'login-wrap'},
-    h('button',{type:'button',className:'login-appear-btn',title:'Appearance — colour & theme','aria-label':t('Appearance'),onClick:function(){setAppearOpen(true);}},
+    h('button',{type:'button',className:'login-appear-btn',title:t('Appearance'),'aria-label':t('Appearance'),onClick:function(){setAppearOpen(true);}},
       ic('palette'),h('span',null,t('Colours'))),
     h('div',{className:'login-stage'},
     loginReceipt(),
@@ -1124,11 +1182,11 @@ function LoginScreen(){
       locked
         ? h('div',{className:'lock-card',role:'alert'},
             h('div',{className:'lock-ic'},lockSvg()),
-            h('div',{className:'lock-title'},'Too many attempts'),
-            h('div',{className:'lock-msg'},'This account is locked after '+LOCK_MAX+' failed attempts. Another staff member can still sign in on this device.'),
+            h('div',{className:'lock-title'},t('Too many attempts')),
+            h('div',{className:'lock-msg'},tf('This account is locked after {n} failed attempts. Another staff member can still sign in on this device.',{n:LOCK_MAX})),
             h('div',{className:'lock-timer'},fmtRemain(remain)),
-            h('div',{className:'lock-timer-lbl'},'until this account can try again'),
-            h('button',{className:'btn',style:{width:'100%',justifyContent:'center',marginTop:16},onClick:function(){setLockUntil(0);setLockEmail('');setEmail('');setPass('');setErr('');}},'Use a different account')
+            h('div',{className:'lock-timer-lbl'},t('until this account can try again')),
+            h('button',{className:'btn',style:{width:'100%',justifyContent:'center',marginTop:16},onClick:function(){setLockUntil(0);setLockEmail('');setEmail('');setPass('');setErr('');}},t('Use a different account'))
           )
         : confirmMsg
           ? h('div',null,
@@ -1191,6 +1249,9 @@ function App(props){
   var _upiQr=useState('');var upiQrText=_upiQr[0];var setUpiQrText=_upiQr[1];
   // In-flight settle guard — prevents a double-tap (or lag) from allocating two bill numbers.
   var settlingRef=React.useRef({});
+  // Orders being settled or deleted right now: their panel says so and takes no taps.
+  var _busy=useState({});var busyIds=_busy[0];
+  function setBusy(cid,what){_busy[1](function(p){var n=Object.assign({},p);if(what)n[cid]=what;else delete n[cid];return n;});}
 
   // ── Menu, categories, staff ──
   // These change a few times a day, so they are read once a minute, after a change made
@@ -1213,14 +1274,18 @@ function App(props){
   function orderNow(cid){var v=storeRef.current&&storeRef.current.view;return v&&v.orders.find(function(c){return c.id===cid;});}
 
   useEffect(function(){
-    var st=storeRef.current=createStore({db:supa,signedIn:signedIn,uid:user.id,disk:window.localStorage,onChange:setSync,onNotice:function(n){
-      if(n.type==='closed'){
-        var o=n.order||{};
-        oops(tf(n.message==='deleted'
-          ?'{who} was deleted on another device. Your last change was not saved.'
-          :'{who} was already settled on another device. Your last change was not saved.',{who:[o.room,o.name].filter(Boolean).join(', ')||t('This order')}));
-      }else oops(tf('Could not save: {e}',{e:n.message}));
-    }});
+    var locks=navigator.locks;
+    var st=storeRef.current=createStore({db:supa,signedIn:signedIn,uid:user.id,disk:window.localStorage,onChange:setSync,
+      lock:locks?function(name,fn){return locks.request(name,fn);}:undefined,
+      onNotice:function(n){
+        var o=n.order||{},who=[o.room,o.name].filter(Boolean).join(', ')||t('This order'),what=lostText(n.lost||[],o);
+        if(n.type==='closed')oops(tf(n.message==='deleted'
+          ?'{who} was deleted on another device. Not saved: {what}.'
+          :'{who} was already settled on another device. Not saved: {what}.',{who:who,what:what}));
+        else if(n.type==='check')oops(tf('{who} was changed on another device while your connection was down. Check its items and discount.',{who:who}));
+        else if(n.type==='twice')oops(tf('{who}: another device printed these items at the same moment. Tell the kitchen to cook them once.',{who:who}));
+        else oops(what?tf('{who}: not saved: {what}. {e}',{who:who,what:what,e:t(n.message)}):tf('Could not save: {e}',{e:t(n.message)}));
+      }});
     st.start();
     function wake(){if(!document.hidden&&navigator.onLine!==false){st.flush();st.refresh();fetchBase();}}
     document.addEventListener('visibilitychange',wake);
@@ -1289,14 +1354,22 @@ function App(props){
   },[]);
 
   // ── Idle auto-logout with warning ──
+  var stayRef=React.useRef(false); // offline, or something is not sent yet
   var _idleWarn=useState(false);var idleWarn=_idleWarn[0];var setIdleWarn=_idleWarn[1];
   useEffect(function(){
     if(!sessionTimeout||sessionTimeout<=0)return;
     var idleMs=sessionTimeout*60*1000;
     var warnMs=Math.max(0,idleMs-60*1000); // warn 1 minute before
     var timer,wtimer;
+    // Signing in needs a connection, so signing out without one would lock the waiter out,
+    // away from orders that are only on this device. Wait, then give the usual minute.
     function logout(){
-      signOut();
+      if(!stayRef.current){signOut();return;}
+      setIdleWarn(false);
+      (function wait(){timer=setTimeout(function(){
+        if(stayRef.current)return wait();
+        setIdleWarn(true);timer=setTimeout(logout,60000);
+      },5000);})();
     }
     function reset(){
       clearTimeout(timer);clearTimeout(wtimer);
@@ -1315,6 +1388,7 @@ function App(props){
 
   // ── Online/offline detection ──
   var _net=useState(navigator.onLine!==false);var online=_net[0]&&sync.online;var setOnline=_net[1];
+  stayRef.current=!online||sync.unsent.length>0;
   useEffect(function(){
     function up(){setOnline(true);}
     function down(){setOnline(false);}
@@ -1481,7 +1555,7 @@ function App(props){
   }
   function upsertItem(cid,mid,delta){
     var o=orderNow(cid);
-    if(!o)return;
+    if(!o||settlingRef.current[cid])return;
     if(delta<0){var off=removalOf(o,mid);if(off)storeRef.current.change(cid,off);return;}
     var mi=(o.items||[]).find(function(i){return i.id===mid;})||menu.find(function(m){return m.id===mid;});
     if(mi)storeRef.current.change(cid,{type:'add',at:stamp(),item:{id:mi.id,name:mi.name,cat:mi.cat,price:mi.price}});
@@ -1520,9 +1594,9 @@ function App(props){
     if(!online){oops('Settling needs a connection, because the bill number comes from the server. The order is safe on this device.');return;}
     settlingRef.current[cid]=true;
     ask({title:tf('Settle {room} for {amt}?',{room:cust.room,amt:inr(total)}),
-      body:tf('{who}, {n}. The bill gets its number and cannot be changed after this.',{who:cust.name,n:plural(itemCount(cust),'item','items')}),ok:'Settle'})
-      .then(function(yes){if(yes)return stampBill(cust,total);})
-      .then(function(){delete settlingRef.current[cid];},function(e){delete settlingRef.current[cid];oops(syncText(e));});
+      body:tf('{who}, {n}. The bill gets its number, and its items and amount are final after this.',{who:cust.name,n:plural(itemCount(cust),'item','items')}),ok:'Settle'})
+      .then(function(yes){if(yes){setBusy(cid,'settle');return stampBill(cust,total);}})
+      .then(function(){delete settlingRef.current[cid];setBusy(cid);},function(e){delete settlingRef.current[cid];setBusy(cid);oops(syncText(e));});
   }
   function stampBill(cust,total){
     var cid=cust.id;
@@ -1548,28 +1622,31 @@ function App(props){
     return storeRef.current.settle(cid,settledAt,total).then(function(row){
       syncBillStock(cid);
       setSelId(function(p){return p===cid?null:p;});
-      say(tf('{no} settled, {amt}.',{no:fmtBill(row.bill_no),amt:inr(total)}),{action:{label:'Open bill',fn:function(){setBillId(cid);}}});
+      say(tf('{no} settled, {amt}.',{no:fmtBill(row.bill_no),amt:inr(finalTotal(row))}),{action:{label:'Open bill',fn:function(){setBillId(cid);}}});
     });
   }
   function delCust(cid){
     var cust=orderNow(cid);
-    if(!cust)return;
+    if(!cust||settlingRef.current[cid])return;
     if(!admin&&cust.added_by!==user.email){oops('You can only delete your own orders. Ask an admin.');return;}
     var what=cust.bill_no?fmtBill(cust.bill_no):cust.room;
     ask({title:tf('Delete {what}?',{what:what}),danger:true,ok:'Delete',
       body:tf('{who}, {amt}. This cannot be undone.',{who:cust.name,amt:inr(finalTotal(cust))})
     }).then(function(yes){
       if(!yes)return;
-      return storeRef.current.remove(cid).then(function(){setSelId(function(p){return p===cid?null:p;});say('Deleted.');});
-    }).catch(function(e){oops(syncText(e));});
+      settlingRef.current[cid]=true;setBusy(cid,'delete');
+      return storeRef.current.remove(cid,cust).then(function(){setSelId(function(p){return p===cid?null:p;});say('Deleted.');});
+    }).catch(function(e){oops(syncText(e));})
+      .then(function(){delete settlingRef.current[cid];setBusy(cid);});
   }
   function markKot(cid,ch){storeRef.current.change(cid,ch);}
+  function pullOrder(cid){return storeRef.current.pull(cid);}
   function setDiscount(cid,pct){
-    var p=Math.max(0,Math.min(100,Number(pct)||0)); // clamp 0–100% (input max is advisory only)
+    var p=pctOf(pct);
     patchIfNew(cid,{discount_on:p>0,discount_pct:p});
   }
   function setAdjustment(cid,amt){
-    var n=Math.max(-1000000,Math.min(1000000,Number(amt)||0)); // clamp to a sane ±10L range
+    var n=adjOf(amt);
     patchIfNew(cid,{adjustment_on:n!==0,adjustment:n});
   }
   // Leaving a field without changing it is not a change.
@@ -1711,7 +1788,8 @@ function App(props){
   }
   function logout(){
     var n=sync.unsent.length;
-    (n?ask({title:'Sign out with unsent orders?',body:tf('{n} on this device not sent yet. They are kept here and go out when you next sign in on this device.',{n:plural(n,'order','orders')}),danger:true,ok:'Sign out'}):Promise.resolve(true))
+    (n?ask({title:'Sign out with unsent orders?',body:tf('{n} on this device not sent yet. They are kept here and go out when you next sign in on this device.',{n:plural(n,'order','orders')}),danger:true,ok:'Sign out'}):
+      !online?ask({title:'Sign out without a connection?',body:'You cannot sign in again until the connection is back.',danger:true,ok:'Sign out'}):Promise.resolve(true))
       .then(function(yes){if(yes)signOutNow();});
   }
   function signOutNow(){
@@ -1726,12 +1804,16 @@ function App(props){
   if(myUser&&myUser.role==='admin') admin=true;
   if(myUser&&myUser.role==='user') admin=false;
 
-  // The dishes ordered most in the last 60 days, for the first tab of the order screen.
+  // The dishes on the most settled bills of the last 60 days, for the first tab of the order
+  // screen. Open orders do not count, so tapping cannot change the list. Until the history is
+  // in, last time's list is used.
   var popular=React.useMemo(function(){
+    if(!sync.whole){try{return JSON.parse(localStorage.getItem('gv-pop'))||[];}catch(e){return [];}}
     var n={},since=Date.now()-60*86400000;
-    custs.forEach(function(c){if(new Date(c.date)>=since)(c.items||[]).forEach(function(i){n[i.id]=(n[i.id]||0)+(Number(i.qty)||0);});});
-    return menu.filter(function(m){return n[m.id]&&m.available!==false;}).sort(function(a,b){return n[b.id]-n[a.id];}).slice(0,10);
-  },[custs,menu]);
+    custs.forEach(function(c){if(c.status==='settled'&&new Date(c.date)>=since)(c.items||[]).forEach(function(i){n[i.id]=(n[i.id]||0)+(Number(i.qty)||0);});});
+    return menu.map(function(m){return m.id;}).filter(function(id){return n[id];}).sort(function(a,b){return n[b]-n[a];}).slice(0,10);
+  },[custs,menu,sync.whole]);
+  useEffect(function(){if(sync.whole)try{localStorage.setItem('gv-pop',JSON.stringify(popular));}catch(e){}},[popular.join(),sync.whole]);
 
   // Desk keys: / jumps to search, N starts an order.
   useEffect(function(){
@@ -1800,7 +1882,7 @@ function App(props){
         h('div',{className:'side-tools'},
           h('span',{className:'side-tool'},h(TranslateToggle,null),h('span',{className:'side-lbl'},t('Language'))),
           h('span',{className:'side-tool'},
-            h('button',{className:'theme-toggle',title:'Appearance — colour & theme','aria-label':'Appearance',onClick:function(){setAppearOpen(true);}},ic('palette')),
+            h('button',{className:'theme-toggle',title:t('Appearance'),'aria-label':t('Appearance'),onClick:function(){setAppearOpen(true);}},ic('palette')),
             h('span',{className:'side-lbl'},t('Colours')))),
         h('button',{className:'side-signout','aria-label':t('Sign Out'),title:t('Sign Out'),onClick:logout},ic('power'),h('span',{className:'so-tx'},t('Sign Out')))
       )
@@ -1809,7 +1891,7 @@ function App(props){
       appErr&&h('div',{className:'msg-err row bw',role:'alert'},h('span',null,appErr),ib('x','Close',function(){setAppErr('');})),
       !sync.whole&&['history','manager','customers'].indexOf(tab)!==-1&&h('div',{className:'msg-ok row',role:'status'},online&&h('span',{className:'spin'}),
         h('span',null,t(online?'Loading older bills…':'Older bills show here once there is a connection.'))),
-      tab==='orders'  &&h(OrdersTab,  {active,popular,unsent:sync.unsent,online:online,ready:sync.ready,menu,cats,selId,setSelId,upsertItem,settle,delCust,setBillId,markKot,menuErr,setDiscount,setAdjustment,updateCustomer,onNew:function(){setTab('new');}}),
+      tab==='orders'  &&h(OrdersTab,  {active,popular,unsent:sync.unsent,online:online,ready:sync.ready,menu,cats,selId,setSelId,upsertItem,settle,delCust,setBillId,markKot,pullOrder,busyIds,menuErr,setDiscount,setAdjustment,updateCustomer,onNew:function(){setTab('new');}}),
       tab==='new'     &&h(NewTab,     {addCust,todayCnt:todayCount(custs),allCusts:custs,admin}),
       tab==='history' &&h(HistoryTab, {settled,todayRev,todaySett,cats,setBillId,delCust,admin,userEmail:user.email,users}),
       tab==='menu'    &&admin&&h(MenuTab,{cats,saveCats,menu,addMenuItem,updateMenuItem,deleteMenuItem,toggleMenuAvail,reorderItems}),
@@ -1857,7 +1939,7 @@ function LiquidBar(props){
   useEffect(function(){bar.current.select(active,{silent:true});},[active]);
   // The orb only appears on pages that have a search field.
   useEffect(function(){if(bar.current)bar.current.setSearch(!!document.querySelector('.body [data-search]'));});
-  return h('nav',{ref:host,'aria-label':'Main'});
+  return h('nav',{ref:host,'aria-label':t('Main menu')});
 }
 
 // ── ORDERS TAB ─────────────────────────────────────
@@ -1871,7 +1953,7 @@ function OrdersTab(props){
   var open=selId?active.find(function(c){return c.id===selId;}):null;
   // key=c.id → switching orders remounts the panel, resetting its local
   // discount/adjustment/reason inputs instead of carrying over stale values.
-  function panel(c){return h(OrderPanel,{key:c.id,popular:props.popular,wide:wide,cust:c,menu,cats,upsertItem,settle,delCust,setBillId,markKot:props.markKot,setDiscount:props.setDiscount,setAdjustment:props.setAdjustment,updateCustomer:props.updateCustomer});}
+  function panel(c){return h(OrderPanel,{key:c.id,popular:props.popular,wide:wide,cust:c,menu,cats,upsertItem,settle,delCust,setBillId,markKot:props.markKot,pullOrder:props.pullOrder,online:props.online,busy:props.busyIds[c.id],setDiscount:props.setDiscount,setAdjustment:props.setAdjustment,updateCustomer:props.updateCustomer});}
   // On a phone the open table moves to the top, so its menu is not left below the fold.
   useEffect(function(){
     var el=!wide&&selId&&document.querySelector('.ccard.sel');
@@ -1906,12 +1988,29 @@ function OrderPanel(props){
   var settle=props.settle,delCust=props.delCust,setBillId=props.setBillId;
   var setDiscount=props.setDiscount,setAdjustment=props.setAdjustment;
   var updateCustomer=props.updateCustomer;
-  var popular=(props.popular||[]).length>=4?props.popular:null; // too few to be worth a tab
+  // The list as it was when this order was opened: a dish must not move under a finger.
+  var popIds=useState(props.popular||[])[0];
+  var popular=popIds.map(function(id){return menu.find(function(m){return m.id===id&&m.available!==false;});}).filter(Boolean);
+  if(popular.length<4)popular=null; // too few to be worth a tab
   var _cat=useState(popular?POPULAR:cats[0]||'');var cat=_cat[0];var setCat=_cat[1];
   var _q=useState('');var q=_q[0];var setQ=_q[1];
-  var _disc=useState(String(cust.discount_pct||''));var disc=_disc[0];var setDisc=_disc[1];
-  var _adj=useState(String(cust.adjustment||''));var adj=_adj[0];var setAdj=_adj[1];
-  var _reason=useState(cust.reason||'');var reason=_reason[0];var setReason=_reason[1];
+  // Only what is being typed lives here; otherwise the fields show the order itself, so a
+  // change from another device is seen, and leaving a field untouched saves nothing.
+  var _typed=useState({});var typed=_typed[0];
+  function type(k,v){_typed[1](function(p){var n=Object.assign({},p);if(v===undefined)delete n[k];else n[k]=v;return n;});}
+  var disc=typed.disc!==undefined?typed.disc:cust.discount_on&&cust.discount_pct?String(cust.discount_pct):'';
+  var adj=typed.adj!==undefined?typed.adj:cust.adjustment_on&&cust.adjustment?String(cust.adjustment):'';
+  var reason=typed.reason!==undefined?typed.reason:cust.reason||'';
+  function saveTyped(k){
+    if(typed[k]===undefined)return;
+    if(k==='disc')setDiscount(cust.id,disc);
+    else if(k==='adj')setAdjustment(cust.id,adj);
+    else if(reason.trim()!==(cust.reason||''))updateCustomer(cust.id,{reason:reason.trim()});
+    type(k);
+  }
+  // The order with the typed amounts in it. The total follows the typing, and nothing on the
+  // screen moves when the field is left, so the next tap lands where it was aimed.
+  var draft=Object.assign({},cust,{discount_on:pctOf(disc)>0,discount_pct:pctOf(disc),adjustment_on:adjOf(adj)!==0,adjustment:adjOf(adj)});
   var _kot=useState(false);var kotOpen=_kot[0];var setKotOpen=_kot[1];
   // A KOT carries only what the kitchen has not had. The whole order can be printed again,
   // for a lost ticket or a print that failed; that ticket says it is a repeat.
@@ -1919,11 +2018,44 @@ function OrderPanel(props){
   var kotFresh=kotNew(cust),kotAgain=kotStarted(cust);
   var kotCount=kotFresh.reduce(function(s,i){return s+i.qty;},0);
   var kotItems=kotAll?cust.items:kotFresh;
+  // Another device may have printed since the last refresh, so ask before the first print and
+  // keep asking while the window is open.
+  var _kotOk=useState(false);var kotOk=_kotOk[0];var setKotOk=_kotOk[1];
+  useEffect(function(){
+    if(!kotOpen)return;
+    var on=true,T=0;
+    function ok(){if(on)setKotOk(true);}
+    (function look(){props.pullOrder(cust.id).then(function(){ok();if(on)T=setTimeout(look,2000);});})();
+    var late=setTimeout(ok,3000); // a slow line must not stop the kitchen
+    return function(){on=false;clearTimeout(T);clearTimeout(late);};
+  },[kotOpen]);
   function openKot(){
     if(!cust.items.length){oops('No items to send to kitchen.');return;}
-    setKotAll(kotCount===0);setKotOpen(true);
+    setKotAll(kotCount===0);setKotOk(false);setKotOpen(true);
   }
-  var billRef=React.useRef(null);
+  var billRef=React.useRef(null),catsRef=React.useRef(null),listRef=React.useRef(null);
+  var twoCol=useWide(1240);
+  // One or the other: the bar over the menu, until Settle, Bill and KOT are on the screen and
+  // clear of the bottom bar.
+  var actsRef=React.useRef(null);
+  var _acts=useState(!window.IntersectionObserver);var actsSeen=_acts[0];
+  useEffect(function(){
+    if(!window.IntersectionObserver)return;
+    var io=new IntersectionObserver(function(e){_acts[1](e[e.length-1].isIntersecting);},{threshold:.98,rootMargin:props.wide?'0px':'0px 0px -72px 0px'});
+    io.observe(actsRef.current);
+    return function(){io.disconnect();};
+  },[props.wide]);
+  function pickCat(c,e){
+    setCat(c);setQ('');
+    if(props.wide)return;
+    var row=catsRef.current,b=e.currentTarget;
+    row.scrollTo({left:b.offsetLeft-(row.clientWidth-b.offsetWidth)/2,behavior:'smooth'});
+    // Far down a long category: show the new one from its first dish.
+    requestAnimationFrame(function(){
+      var up=listRef.current?listRef.current.getBoundingClientRect().top-row.parentNode.getBoundingClientRect().bottom:0;
+      if(up<0)window.scrollBy(0,up);
+    });
+  }
   // Reason is needed (enabled + mandatory) whenever a discount % or a non-zero adjustment is entered.
   // Derived from live input state so it toggles instantly as the user types.
   var reasonNeeded=(Number(disc)||0)>0||(Number(adj)||0)!==0;
@@ -1937,10 +2069,10 @@ function OrderPanel(props){
     if(!matchesQ)return false;
     return qq?true:m.cat===cat;
   });
-  var raw=rawTotal(cust);
-  var dAmt=discountAmt(cust);
-  var aAmt=adjustAmt(cust);
-  var grand=finalTotal(cust);
+  var raw=rawTotal(draft);
+  var dAmt=discountAmt(draft);
+  var aAmt=adjustAmt(draft);
+  var grand=finalTotal(draft);
   function printKOT(){
     if(!kotItems.length){oops('Nothing new since the last KOT.');return;}
     var tag=!kotAgain?'':kotAll?'REPEAT - WHOLE ORDER':'ADDED ITEMS ONLY';
@@ -1957,29 +2089,31 @@ function OrderPanel(props){
     if(kotCount)props.markKot(cust.id,kotSent(cust));
     say('Marked as sent to the kitchen. If it did not print, open KOT and pick Whole order.',{ms:6000});
   }
-  return h('div',{className:'op'},
+  return h('div',{className:'op','aria-busy':!!props.busy,inert:props.busy?'':undefined},
     props.wide&&h('div',{className:'op-head',translate:'no'},h('h2',null,cust.room),h('span',null,cust.name+(cust.phone?', '+fmtPhone(cust.phone):''))),
     h('section',{className:'op-pick','aria-label':t('Add items')},
       h('input',{type:'search','aria-label':t('Search menu…'),placeholder:t('Search menu…'),value:q,onChange:function(e){setQ(e.target.value);},enterKeyHint:'done',
         // Enter adds the first dish found, ready for the next name.
         onKeyDown:function(e){if(e.key==='Enter'&&qq&&filtered[0]){e.preventDefault();upsertItem(cust.id,filtered[0].id,1);e.target.select();}}}),
-      h('div',{className:'cats'},popular&&h('button',{type:'button',className:!qq&&cat===POPULAR?'on':'','aria-pressed':!qq&&cat===POPULAR,onClick:function(){setCat(POPULAR);setQ('');}},ic('trending',16),t('Often ordered')),cats.map(function(c){var on=!qq&&cat===c;return h('button',{key:c,type:'button',className:on?'on':'','aria-pressed':on,onClick:function(){setCat(c);setQ('');},translate:'no'},catIcon(c,16),c);})),
+      h('div',{className:'cats-bar'},h('div',{className:'cats',ref:catsRef},popular&&h('button',{type:'button',className:!qq&&cat===POPULAR?'on':'','aria-pressed':!qq&&cat===POPULAR,onClick:function(e){pickCat(POPULAR,e);}},ic('trending',16),t('Often ordered')),cats.map(function(c){var on=!qq&&cat===c;return h('button',{key:c,type:'button',className:on?'on':'','aria-pressed':on,onClick:function(e){pickCat(c,e);},translate:'no'},catIcon(c,16),c);}))),
       filtered.length===0?h('div',{className:'empty'},t('No items.')):
-      filtered.map(function(mi){
+      h('div',{ref:listRef},filtered.map(function(mi){
         var inO=cust.items.find(function(i){return i.id===mi.id;});
         return h('div',{key:mi.id,className:'mi-pick'+(inO?' in':''),onClick:function(){upsertItem(cust.id,mi.id,1);}},
           (qq||cat===POPULAR)&&h(Chip,{cat:mi.cat}),
           h('span',{className:'mi-name',translate:'no'},mi.name),
-          h('span',{className:'mi-price'},'₹'+mi.price),
+          h('span',{className:'mi-price'},inr(mi.price)),
           inO&&h('button',{type:'button',className:'qb','aria-label':t('Remove one')+': '+mi.name,onClick:function(e){e.stopPropagation();upsertItem(cust.id,mi.id,-1);}},'−'),
           inO&&h('span',{className:'qty'},inO.qty),
           h('button',{type:'button',className:'qb qb-add','aria-label':t('Add one')+': '+mi.name,onClick:function(e){e.stopPropagation();upsertItem(cust.id,mi.id,1);}},'+')
         );
-      }),
-      // Phones: the running total stays in sight while the menu scrolls.
-      !props.wide&&cust.items.length>0&&h('button',{type:'button',className:'op-peek',onClick:function(){
-        billRef.current.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});}},
-        h('span',null,plural(itemCount(cust),'item','items')),h('b',null,inr(grand)),h('span',{className:'op-peek-go'},t('See order'),ic('caret',16)))
+      })),
+      // One column: the running total and the kitchen ticket stay in reach while the menu scrolls.
+      !twoCol&&cust.items.length>0&&h('div',{className:'op-peek-at'},h('div',{className:'op-peek'+(actsSeen?' off':'')},
+        h('button',{type:'button',className:'op-peek-go','aria-label':t('See order')+', '+plural(itemCount(cust),'item','items')+', '+inr(grand),onClick:function(){
+          billRef.current.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});}},
+          h('span',null,plural(itemCount(cust),'item','items')),h('b',null,inr(grand)),ic('caret',16)),
+        kotCount>0&&h('button',{type:'button',className:'op-peek-kot',onClick:openKot},ic('chef',18),h('span',null,'KOT, '+tf('{n} new',{n:kotCount})))))
     ),
     h('section',{ref:billRef,className:'op-bill','aria-label':t('Current order')},
       h('div',{className:'slip'},h('div',{className:'cur-order'},
@@ -2003,33 +2137,33 @@ function OrderPanel(props){
         }),
         // Working breakdown (staff screen only)
         cust.items.length>0&&grand!==raw&&h('div',{className:'sum',style:{paddingTop:8}},h('span',null,t('Subtotal')),h('span',null,inr(raw))),
-        cust.items.length>0&&dAmt>0&&h('div',{className:'sum off'},h('span',null,t('Discount')+' ('+cust.discount_pct+'%)'),h('span',null,'−'+inr(dAmt))),
-        cust.items.length>0&&cust.adjustment_on&&aAmt!==0&&h('div',{className:'sum '+(aAmt<0?'off':'add')},h('span',null,t('Adjustment')),h('span',null,(aAmt>0?'+':'−')+inr(Math.abs(aAmt)))),
+        cust.items.length>0&&dAmt>0&&h('div',{className:'sum off'},h('span',null,t('Discount')+' ('+draft.discount_pct+'%)'),h('span',null,'−'+inr(dAmt))),
+        cust.items.length>0&&aAmt!==0&&h('div',{className:'sum '+(aAmt<0?'off':'add')},h('span',null,t('Adjustment')),h('span',null,(aAmt>0?'+':'−')+inr(Math.abs(aAmt)))),
         cust.items.length>0&&h('div',{className:'sum tot'},h('span',null,t('Total')),h('span',null,inr(grand)))
       )),
       // Discount % and Adjustment are value-driven (no checkbox). Any non-zero value applies.
       h('div',{className:'op-adj'},
         h('label',null,h('span',{className:'lbl'},t('Discount')+' %'),
           h('input',{type:'number',inputMode:'decimal',value:disc,placeholder:'0',min:0,max:100,
-            onChange:function(e){setDisc(e.target.value);},
-            onBlur:function(){setDiscount(cust.id,disc);},
-            onKeyDown:function(e){if(e.key==='Enter')setDiscount(cust.id,disc);}})),
+            onChange:function(e){type('disc',e.target.value);},
+            onBlur:function(){saveTyped('disc');},
+            onKeyDown:function(e){if(e.key==='Enter')saveTyped('disc');}})),
         h('label',null,h('span',{className:'lbl'},t('Adjustment')+' ₹'),
           h('input',{type:'number',value:adj,placeholder:'0',
-            onChange:function(e){setAdj(e.target.value);},
-            onBlur:function(){setAdjustment(cust.id,adj);},
-            onKeyDown:function(e){if(e.key==='Enter')setAdjustment(cust.id,adj);}}))
+            onChange:function(e){type('adj',e.target.value);},
+            onBlur:function(){saveTyped('adj');},
+            onKeyDown:function(e){if(e.key==='Enter')saveTyped('adj');}}))
       ),
       h('div',{className:'hint'},t('Adjustment: 50 adds ₹50 to the bill, -50 takes ₹50 off.')),
       // Reason: mandatory when a discount/adjustment value is entered, hidden when there is none.
       (reasonNeeded||reason)&&h('label',{className:'op-why'},
         h('span',{className:'lbl'},t('Reason')+' ',reasonNeeded&&!reason.trim()&&h('span',{className:'need'},t('Required'))),
         h('input',{value:reason,disabled:!reasonNeeded,placeholder:t('Why is the bill changed?'),
-          onChange:function(e){setReason(e.target.value);},
-          onBlur:function(){if(updateCustomer)updateCustomer(cust.id,{reason:reason.trim()});},
-          onKeyDown:function(e){if(e.key==='Enter'&&updateCustomer)updateCustomer(cust.id,{reason:reason.trim()});}})),
-      h('div',{className:'op-acts'},
-        h('button',{type:'button',className:'btn btn-g settle',onClick:function(){settle(cust.id);}},ic('check'),h('span',null,t('Settle')+(cust.items.length?' '+inr(grand):''))),
+          onChange:function(e){type('reason',e.target.value);},
+          onBlur:function(){saveTyped('reason');},
+          onKeyDown:function(e){if(e.key==='Enter')saveTyped('reason');}})),
+      h('div',{className:'op-acts'+(!twoCol&&cust.items.length>0&&!actsSeen?' off':''),ref:actsRef},
+        h('button',{type:'button',className:'btn btn-g settle',disabled:!!props.busy,onClick:function(){settle(cust.id);}},props.busy?h('span',{className:'spin'}):ic('check'),h('span',{role:props.busy?'status':null},props.busy?t(props.busy==='delete'?'Deleting…':'Settling…'):t('Settle')+(cust.items.length?' '+inr(grand):''))),
         h('button',{type:'button',className:'btn',onClick:function(){setBillId(cust.id);}},btn('receipt','Bill')),
         h('button',{type:'button',className:'btn',translate:'no',onClick:openKot},btn('chef','KOT'),kotCount>0&&h('span',{className:'kot-new'},tf('{n} new',{n:kotCount}))),
         ib('trash','Delete',function(){delCust(cust.id);},'del')
@@ -2043,10 +2177,11 @@ function OrderPanel(props){
           ib('x','Close',function(){setKotOpen(false);})
         ),
         h('div',{className:'mbody'},
-          kotAgain&&kotCount>0&&h('div',{className:'seg kot-seg'},[[false,'New items'],[true,'Whole order']].map(function(o){
+          kotAgain&&(kotCount>0||!kotAll)&&h('div',{className:'seg kot-seg'},[[false,'New items'],[true,'Whole order']].map(function(o){
             return h('button',{key:o[1],type:'button',className:'seg-b'+(kotAll===o[0]?' on':''),'aria-pressed':kotAll===o[0],onClick:function(){setKotAll(o[0]);}},t(o[1]));
           })),
-          kotCount===0&&h('div',{className:'hint'},t('Nothing new since the last KOT.')+' '+t('Printing sends the whole order again, marked as a repeat.')),
+          kotCount===0&&h('div',{className:'hint'},t(kotAll?'Nothing new since the last KOT.':'Another device has just printed these items.')+(kotAll?' '+t('Printing sends the whole order again, marked as a repeat.'):'')),
+          kotCount>0&&!props.online&&h('div',{className:'hint'},t('No connection, so another device may already have printed these. Ask before you print.')),
           // Actual kitchen-ticket preview (item names + every add-time + count) —
           // the real KOT content, not a copy of the order panel. translate:'no' keeps
           // it exactly as entered (names + the ticket format) like the printed KOT.
@@ -2067,7 +2202,7 @@ function OrderPanel(props){
           )),
           h('div',{className:'two'},
             h('button',{className:'btn',onClick:function(){setKotOpen(false);}},t('Cancel')),
-            h('button',{className:'btn btn-a',onClick:function(){setKotOpen(false);printKOT();}},btn('printer',kotAll&&kotAgain?'Print again':'Print'))
+            h('button',{className:'btn btn-a',disabled:!kotOk||!kotItems.length,onClick:function(){setKotOpen(false);printKOT();}},kotOk?btn('printer',kotAll&&kotAgain?'Print again':'Print'):[h('span',{key:'s',className:'spin'}),h('span',{key:'t'},t('Checking…'))])
           )
         )
     )
@@ -2081,7 +2216,8 @@ function NewTab(props){
   var _name=useState('Cust '+(todayCnt+1));var name=_name[0];var setName=_name[1];
   var _room=useState('');var room=_room[0];var setRoom=_room[1];
   var _phone=useState('');var phone=_phone[0];var setPhone=_phone[1];
-  var _msg=useState('');var msg=_msg[0];var setMsg=_msg[1];
+  var _msg=useState('');var msg=_msg[0];var _good=useState(false);var good=_good[0];
+  function setMsg(s,ok){_msg[1](s);_good[1](!!ok);}
   var _busy=useState(false);var busy=_busy[0];var setBusy=_busy[1];
   var _search=useState('');var search=_search[0];var setSearch=_search[1];
   // Bill date — default today, allow up to 15 days back
@@ -2104,7 +2240,7 @@ function NewTab(props){
 
   function pickCustomer(c){
     setName(c.name);setPhone(c.phone||'');setSearch('');
-    setMsg('✓ Loaded repeat customer. Enter room number to continue.');
+    setMsg(t('Name and phone filled in. Now the room or table.'),true);
     setTimeout(function(){setMsg('');},3000);
   }
 
@@ -2119,20 +2255,20 @@ function NewTab(props){
       var tel=c.tel&&c.tel[0]&&c.tel[0].replace(/\D/g,'');
       if(tel){setPhone(tel.slice(-10));}
       if(c.name&&c.name[0]&&(name.indexOf('Cust ')===0)){setName(c.name[0]);}
-    }).catch(function(e){oops('Contact picker error: '+e.message);});
+    }).catch(function(e){oops(tf('Error: {e}',{e:e.message}));});
   }
 
   function submit(){
     if(busy)return; // guard against double-submit creating duplicate customers
-    if(!name.trim()||!room.trim()){setMsg('Name and room required.');return;}
+    if(!name.trim()||!room.trim()){setMsg(t('Fill in the name and the room or table.'));return;}
     var ph=normPhone(phone);
     if(ph && ph.length!==10){
-      setMsg('Phone must be a 10-digit mobile number (or leave empty).');return;
+      setMsg(t('The phone number needs 10 digits. You can also leave it empty.'));return;
     }
     // Validate the bill date is within the allowed window (admin only — staff is locked)
     if(admin&&billDate!==todayYMD){
       if(billDate<minYMD||billDate>todayYMD){
-        setMsg('Bill date must be between '+minYMD+' and '+todayYMD+'.');
+        setMsg(tf('Pick a bill date from {a} to {b}.',{a:minYMD,b:todayYMD}));
         setBillDate(todayYMD);return;
       }
     }
@@ -2150,10 +2286,10 @@ function NewTab(props){
     setBusy(true);setMsg('');
     Promise.resolve(addCust(name.trim(),room.trim(),ph,dateISO))
       .then(function(){
-        setRoom('');setPhone('');setBillDate(todayYMD);setMsg('Customer added!');
+        setRoom('');setPhone('');setBillDate(todayYMD);setMsg(t('Order started.'),true);
         setTimeout(function(){setMsg('');},3000);
       },function(){
-        setMsg('Could not save — check your connection and try again.');
+        setMsg(t('Could not save. Check the connection and try again.'));
       })
       .then(function(){setBusy(false);},function(){setBusy(false);});
   }
@@ -2170,7 +2306,7 @@ function NewTab(props){
         matches.map(function(c){
           return h('button',{key:c.id,type:'button',className:'past',onClick:function(){pickCustomer(c);}},
             h('b',null,c.name),
-            h('span',null,(c.phone?fmtPhone(c.phone)+', ':'')+'last here '+fmtDT(c.date))
+            h('span',null,(c.phone?fmtPhone(c.phone)+', ':'')+tf('last here {when}',{when:fmtDT(c.date)}))
           );
         })
       ),
@@ -2181,19 +2317,19 @@ function NewTab(props){
       h('div',{className:'hint'},t("Today's customers")+': '+todayCnt),
       h('div',{className:'fld'},
         h('span',{className:'lbl'},t('Name')),
-        h('input',{value:name,onChange:function(e){setName(e.target.value);},'aria-label':t('Name'),placeholder:'Customer name',onKeyDown:function(e){if(e.key==='Enter')submit();}})
+        h('input',{value:name,onChange:function(e){setName(e.target.value);},'aria-label':t('Name'),placeholder:t('Customer name'),onKeyDown:function(e){if(e.key==='Enter')submit();}})
       ),
       h('div',{className:'fld'},
         h('span',{className:'lbl'},t('Room or table')),
-        h('input',{value:room,onChange:function(e){setRoom(e.target.value);},'aria-label':t('Room or table'),placeholder:'Room 5 or Table 3',onKeyDown:function(e){if(e.key==='Enter')submit();}})
+        h('input',{value:room,onChange:function(e){setRoom(e.target.value);},'aria-label':t('Room or table'),placeholder:t('Room 5 or Table 3'),onKeyDown:function(e){if(e.key==='Enter')submit();}})
       ),
       h('div',{className:'fld'},
         h('span',{className:'lbl'},t('Phone (optional)')),
         h('div',{className:'row',style:{gap:4}},
-          h('input',{value:phone,onChange:function(e){setPhone(e.target.value);},'aria-label':t('Phone'),type:'tel',placeholder:'10 digits',onKeyDown:function(e){if(e.key==='Enter')submit();},style:{flex:1}}),
+          h('input',{value:phone,onChange:function(e){setPhone(e.target.value);},'aria-label':t('Phone'),type:'tel',placeholder:t('10 digits'),onKeyDown:function(e){if(e.key==='Enter')submit();},style:{flex:1}}),
           hasContacts&&ib('smartphone','Pick from phone contacts',pickFromContacts)
         ),
-        !hasContacts&&h('div',{className:'hint'},'Chrome on Android can fill this from your contacts.')
+        !hasContacts&&h('div',{className:'hint'},t('Chrome on Android can fill this from your contacts.'))
       ),
       h('div',{className:'fld'},
         h('span',{className:'lbl'},t('Bill date')),
@@ -2204,18 +2340,18 @@ function NewTab(props){
                   var v=e.target.value||todayYMD;
                   // Hard-clamp — browsers' native min/max are advisory; typed/pasted dates can escape them
                   if(v>todayYMD) v=todayYMD;
-                  else if(v<minYMD){setMsg('Backdated bills are limited to the past 15 days.');v=minYMD;setTimeout(function(){setMsg('');},3000);}
+                  else if(v<minYMD){setMsg(t('A bill can be dated back 15 days at most.'));v=minYMD;setTimeout(function(){setMsg('');},3000);}
                   setBillDate(v);
                 }}),
-              billDate!==todayYMD&&h('div',{className:'say bad'},'Backdated bill: '+billDate)
+              billDate!==todayYMD&&h('div',{className:'say bad'},tf('This bill will be dated {d}.',{d:billDate}))
             )
           : h('div',null,
               h('input',{type:'date',value:todayYMD,disabled:true}),
-              h('div',{className:'hint'},'Only an admin can change the bill date.')
+              h('div',{className:'hint'},t('Only an admin can change the bill date.'))
             )
       ),
       h('button',{className:'btn btn-a',style:{width:'100%'},onClick:submit,disabled:busy},busy&&h('span',{className:'spin'}),t('Start order')),
-      msg&&h('div',{className:'say '+(msg.indexOf('!')!==-1||msg.indexOf('✓')!==-1?'ok':'bad'),role:'status'},msg)
+      msg&&h('div',{className:'say '+(good?'ok':'bad'),role:'status'},msg)
     )
   ));
 }
@@ -2225,7 +2361,7 @@ function Pager(props){
   var page=props.page,total=props.total,go=props.go,nums=[];
   var shown=Math.min(7,total),start=Math.max(0,Math.min(page-3,total-shown));
   for(var p=start;p<start+shown;p++)nums.push(p);
-  return h('nav',{className:'pager','aria-label':'Pages'},
+  return h('nav',{className:'pager','aria-label':t('Pages')},
     h('button',{className:'btn xs',onClick:function(){go(Math.max(0,page-1));},disabled:page<=0},btn('left','Prev')),
     // Page numbers stay on ONE row; overflow scrolls horizontally instead of wrapping.
     h('div',{className:'pager-n'},nums.map(function(p){
@@ -2403,7 +2539,7 @@ function HistoryTab(props){
         h('div',{className:'ttl',style:{margin:0}},t('Billing History')),
         h('div',{className:'row'},
           hasFilter&&h('button',{className:'btn xs',onClick:function(){setSearchName('');setDateFrom('');setDateTo('');setSelStaff('all');setFilterMode('date');}},btn('x','Clear')),
-          shown.length>0&&h('button',{className:'btn xs',onClick:exportCSV,title:'Download these bills as Excel (.xlsx)'},btn('download','Export Excel'))
+          shown.length>0&&h('button',{className:'btn xs',onClick:exportCSV,title:t('Export Excel')},btn('download','Export Excel'))
         )
       ),
       h('div',{className:'filters'},
@@ -2411,15 +2547,15 @@ function HistoryTab(props){
           return h('button',{key:m,type:'button',className:'seg-b'+(filterMode===m?' on':''),'aria-pressed':filterMode===m,onClick:function(){setFilterMode(m);}},t({date:'By Date',month:'By Month',year:'By Year'}[m]));
         })),
         h('div',{className:'span'},
-          filterMode==='date'&&h('input',{type:'date','aria-label':'From date',value:dateFrom,onChange:function(e){setDateFrom(e.target.value);}}),
+          filterMode==='date'&&h('input',{type:'date','aria-label':t('From date'),value:dateFrom,onChange:function(e){setDateFrom(e.target.value);}}),
           filterMode==='date'&&h('span',{className:'muted'},t('to')),
-          filterMode==='date'&&h('input',{type:'date','aria-label':'To date',value:dateTo,onChange:function(e){setDateTo(e.target.value);}}),
-          filterMode==='month'&&h('select',{value:selMonth,'aria-label':'Month',onChange:function(e){setSelMonth(e.target.value);}},
+          filterMode==='date'&&h('input',{type:'date','aria-label':t('To date'),value:dateTo,onChange:function(e){setDateTo(e.target.value);}}),
+          filterMode==='month'&&h('select',{value:selMonth,'aria-label':t('Month'),onChange:function(e){setSelMonth(e.target.value);}},
             months.map(function(m,i){return h('option',{key:m,value:m},monthNames[i]);})),
-          filterMode!=='date'&&h('select',{value:selYear,'aria-label':'Year',onChange:function(e){setSelYear(e.target.value);}},
+          filterMode!=='date'&&h('select',{value:selYear,'aria-label':t('Year'),onChange:function(e){setSelYear(e.target.value);}},
             years.map(function(y){return h('option',{key:y,value:y},y);}))),
         h('input',{'data-search':'',type:'search','aria-label':t('Search customer / room…'),placeholder:t('Search customer / room…'),value:searchName,onChange:function(e){setSearchName(e.target.value);}}),
-        staffList.length>0&&h('select',{value:selStaff,'aria-label':'Staff',onChange:function(e){setSelStaff(e.target.value);}},
+        staffList.length>0&&h('select',{value:selStaff,'aria-label':t('Staff'),onChange:function(e){setSelStaff(e.target.value);}},
           h('option',{value:'all'},t('All staff')),
           staffList.map(function(u){return h('option',{key:u.id,value:u.email},initCap(u.display_name||u.email.split('@')[0]));})
         )
@@ -2524,7 +2660,7 @@ function MenuTab(props){
       h('div',{ref:catListRef},cats.map(function(cat){
         var cnt=menu.filter(function(m){return m.cat===cat;}).length;
         if(editCatId===cat)return h('div',{key:cat,'data-cat':cat},h('div',{className:'editrow'},
-          h('input',{value:editCatVal,'aria-label':'Category name',onChange:function(e){setEditCatVal(e.target.value);},autoFocus:true,onKeyDown:function(e){if(e.key==='Enter')doSaveCat();if(e.key==='Escape')setEditCatId(null);}}),
+          h('input',{value:editCatVal,'aria-label':t('Category name'),onChange:function(e){setEditCatVal(e.target.value);},autoFocus:true,onKeyDown:function(e){if(e.key==='Enter')doSaveCat();if(e.key==='Escape')setEditCatId(null);}}),
           h('button',{className:'btn btn-a',onClick:doSaveCat},t('Save')),
           h('button',{className:'btn',onClick:function(){setEditCatId(null);}},t('Cancel'))
         ));
@@ -2552,7 +2688,7 @@ function MenuTab(props){
       h('div',{ref:itemListRef},
         selItems.map(function(it){
           if(editId===it.id)return h('div',{key:it.id,'data-itemid':it.id,className:'editrow'},
-            h('input',{value:editN,'aria-label':'Item name',onChange:function(e){setEditN(e.target.value);},autoFocus:true,onKeyDown:function(e){if(e.key==='Enter')doSaveItem();}}),
+            h('input',{value:editN,'aria-label':t('Item name'),onChange:function(e){setEditN(e.target.value);},autoFocus:true,onKeyDown:function(e){if(e.key==='Enter')doSaveItem();}}),
             h('input',{className:'price',value:editP,'aria-label':t('Price'),type:'number',min:0,onChange:function(e){setEditP(e.target.value);}}),
             h('button',{className:'btn btn-a',onClick:doSaveItem},t('Save')),
             h('button',{className:'btn',onClick:function(){setEditId(null);}},t('Cancel'))
@@ -2561,7 +2697,7 @@ function MenuTab(props){
           return h('div',{key:it.id,'data-itemid':it.id,className:'menu-li'+(avail?'':' out')},
             h('span',{className:'dh',title:t('Drag to reorder'),onClick:function(e){e.stopPropagation();}},ic('grip')),
             h('span',{className:'menu-name',translate:'no'},it.name,!avail&&h('small',null,t('Out of stock'))),
-            h('span',{className:'menu-p'},'₹'+it.price),
+            h('span',{className:'menu-p'},inr(it.price)),
             h('button',{className:'btn xs',onClick:function(){toggleMenuAvail(it.id,!avail);}},t(avail?'Mark out':'Back in')),
             h('span',{className:'acts'},
               ib('pencil','Edit',function(){setEditId(it.id);setEditN(it.name);setEditP(''+it.price);}),
@@ -2642,7 +2778,7 @@ function CustomersTab(props){
       h('div',{className:'hint'},t('One row per name, with everything they have spent. Orders without a name are counted together as walk-ins.')),
       h('div',{className:'tools by'},
         h('input',{'data-search':'',type:'search','aria-label':t('Search by name or phone…'),placeholder:t('Search by name or phone…'),value:q,onChange:function(e){setQ(e.target.value);}}),
-        h('select',{className:'sortby',value:sortBy,onChange:function(e){setSortBy(e.target.value);},'aria-label':'Sort customers'},
+        h('select',{className:'sortby',value:sortBy,onChange:function(e){setSortBy(e.target.value);},'aria-label':t('Sort customers')},
           h('option',{value:'recent'},t('Latest visit first')),
           h('option',{value:'rev-desc'},t('Highest spend first')),
           h('option',{value:'rev-asc'},t('Lowest spend first'))
@@ -2654,8 +2790,8 @@ function CustomersTab(props){
           h('div',{className:'led-who',translate:'no'},r.name),
           h('div',{className:'led-ref'},
             r.phone&&h('span',null,fmtPhone(r.phone)),
-            h('span',null,r.visits+' visit'+(r.visits!==1?'s':'')+' ('+r.settled+' settled)'),
-            h('span',null,'last '+fmtDT(r.lastVisit))),
+            h('span',null,plural(r.visits,'visit','visits')+' ('+tf('{n} settled',{n:r.settled})+')'),
+            h('span',null,tf('last here {when}',{when:fmtDT(r.lastVisit)}))),
           h('div',{className:'led-amt'},inr(r.totalSpent))
         );
       }),
@@ -2681,8 +2817,8 @@ function UsersTab(props){
   // Defense-in-depth: refuse to render if the caller isn't a seeded super-admin
   if(!props.superAdmin||!isAdminEmail(props.currentEmail)){
     return h('div',{className:'card'},
-      h('div',{className:'ttl'},'Access Denied'),
-      h('div',{className:'muted',style:{fontSize:13}},'These settings are restricted to the seeded admin(s) listed in GH_ADMINS.')
+      h('div',{className:'ttl'},t('Not for this account')),
+      h('div',{className:'muted',style:{fontSize:13}},t('Only the owner account can open these settings.'))
     );
   }
   var users=props.users,currentUid=props.currentUid,addUser=props.addUser;
@@ -2792,8 +2928,8 @@ function UsersTab(props){
   var _msg=useState('');var msg=_msg[0];var setMsg=_msg[1];
   var _busy=useState(false);var busy=_busy[0];var setBusy=_busy[1];
   function doAdd(){
-    if(!newEmail.trim()||!newPass||!newName.trim()){setMsg('All fields required.');return;}
-    if(newPass.length<6){setMsg('Password min 6 chars.');return;}
+    if(!newEmail.trim()||!newPass||!newName.trim()){setMsg(t('Fill in every field.'));return;}
+    if(newPass.length<6){setMsg(t('The password needs at least 6 characters.'));return;}
     setBusy(true);setMsg('');
     addUser(newEmail.trim(),newPass,newName.trim(),function(err,ok){
       setBusy(false);
@@ -2824,7 +2960,7 @@ function UsersTab(props){
             h('div',{className:'muted',style:{fontSize:13}},users.length+' account'+(users.length!==1?'s':'')+', '+activeCount+' online')),
           h('button',{type:'button',className:'btn btn-a stf-add','aria-label':t('Add staff'),title:t('Add staff'),onClick:openAdd},ic('plus'))),
         msg&&!addOpen&&h('div',{className:'msg-ok',style:{margin:'0 16px 12px'},role:'status'},msg),
-        users.length===0&&h('div',{className:'empty'},'No accounts yet. Tap + to add one.'),
+        users.length===0&&h('div',{className:'empty'},t('No accounts yet. Tap + to add one.')),
         sorted.map(function(u){
           var isSelf=u.id===currentUid,online=isOnline(u),off=!u.active,open=openId===u.id;
           var when=off?t('Disabled'):online?t('Online'):u.last_seen_at?ago(u.last_seen_at):'';
@@ -2964,7 +3100,7 @@ function UsersTab(props){
                 ),
                 h('button',{className:'btn',onClick:driveBackupNow},btn('upload','Backup Now')),
                 h('button',{className:'btn',onClick:driveListBackups},btn('folder','List Backups')),
-                h('button',{className:'btn btn-r',onClick:driveDeleteAll,title:'Delete every backup from Drive'},btn('trash','Delete All'))
+                h('button',{className:'btn btn-r',onClick:driveDeleteAll,title:t('Delete every Drive backup?')},btn('trash','Delete All'))
               ),
               driveLast&&h('div',{className:'hint'},t('Last auto-backup')+': '+fmtDT(driveLast)),
               driveFiles&&h('div',{style:{maxHeight:200,overflowY:'auto',border:'1px solid var(--border)',borderRadius:6,padding:4}},
@@ -3366,9 +3502,9 @@ function BillModal(props){
         // Editable customer details at checkout
         h('div',{className:'op-adj',style:{margin:'0 0 16px'}},
           h('label',null,h('span',{className:'lbl'},tr('Name')),
-            h('input',{value:editName,onChange:function(e){setEditName(e.target.value);setEdited(true);},placeholder:'Customer name'})),
+            h('input',{value:editName,onChange:function(e){setEditName(e.target.value);setEdited(true);},placeholder:tr('Customer name')})),
           h('label',null,h('span',{className:'lbl'},tr('Phone')),
-            h('input',{value:editPhone,onChange:function(e){setEditPhone(e.target.value);setEdited(true);},placeholder:'10 digits',type:'tel'})),
+            h('input',{value:editPhone,onChange:function(e){setEditPhone(e.target.value);setEdited(true);},placeholder:tr('10 digits'),type:'tel'})),
           edited&&h('button',{className:'btn btn-a',style:{gridColumn:'1/-1'},onClick:saveEdits},btn('save','Save Changes'))
         ),
         // White paper in both themes: it has to look like the printed bill.
@@ -3428,21 +3564,21 @@ function ResetPasswordScreen(props){
   return h('div',{className:'login-wrap'},
     h('div',{className:'login-box'},
       h('div',{className:'login-logo'},h('em',null,'Gavthan')),
-      h('div',{className:'login-sub'},'Set a new password'),
+      h('div',{className:'login-sub'},t('Set a new password')),
       ok
         ? h('div',null,
-            h('div',{className:'msg-ok',style:{lineHeight:1.7}},'Password updated. Sign in with the new one.'),
-            h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center',marginTop:8},onClick:props.onDone},'Back to sign in')
+            h('div',{className:'msg-ok',style:{lineHeight:1.7}},t('Password updated. Sign in with the new one.')),
+            h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center',marginTop:8},onClick:props.onDone},t('Back to sign in'))
           )
         : h('div',null,
             err&&h('div',{className:'msg-err',role:'alert'},t(err)),
-            h('div',{className:'fld'},h('label',null,'New Password'),
-              h('input',{type:'password',value:p1,onChange:function(e){setP1(e.target.value);},placeholder:'Min 6 characters'})),
-            h('div',{className:'fld',style:{marginBottom:16}},h('label',null,'Confirm Password'),
-              h('input',{type:'password',value:p2,onChange:function(e){setP2(e.target.value);},placeholder:'Re-enter password',
+            h('div',{className:'fld'},h('label',null,t('New password')),
+              h('input',{type:'password',value:p1,onChange:function(e){setP1(e.target.value);},placeholder:t('At least 6 characters')})),
+            h('div',{className:'fld',style:{marginBottom:16}},h('label',null,t('Same password again')),
+              h('input',{type:'password',value:p2,onChange:function(e){setP2(e.target.value);},placeholder:t('Type it once more'),
                 onKeyDown:function(e){if(e.key==='Enter')submit();}})),
             h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center'},onClick:submit,disabled:busy},
-              busy&&h('span',{className:'spin'}),'Update Password')
+              busy&&h('span',{className:'spin'}),t('Set password'))
           )
     )
   );
@@ -3463,9 +3599,9 @@ var ErrorBoundaryClass=(function(){
       return h('div',{className:'login-wrap'},
         h('div',{className:'login-box',style:{maxWidth:420,textAlign:'center'}},
           h('div',{className:'login-logo'},h('em',null,'Gavthan')),
-          h('div',{className:'ttl',style:{marginTop:16}},'This screen stopped working'),
-          h('div',{className:'hint'},'Saved orders are safe. Reload to carry on.'),
-          h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center'},onClick:function(){window.location.reload();}},'Reload')
+          h('div',{className:'ttl',style:{marginTop:16}},t('This screen stopped working')),
+          h('div',{className:'hint'},t('Saved orders are safe. Reload to carry on.')),
+          h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center'},onClick:function(){window.location.reload();}},t('Reload'))
         )
       );
     }

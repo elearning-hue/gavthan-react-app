@@ -12,7 +12,6 @@ window.GH_CONFIG = {
   supabaseKey:     env.VITE_SUPABASE_ANON_KEY || '',
   upiId:           env.VITE_UPI_ID || '',
   hotelName:       env.VITE_HOTEL_NAME || 'Gavthan',
-  partnerDiscount: Number(env.VITE_PARTNER_DISCOUNT) || 0,
   googleClientId:  env.VITE_GOOGLE_CLIENT_ID || '',
 };
 
