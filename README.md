@@ -21,6 +21,9 @@ PWA on Supabase, and packaged as a native Android app via Capacitor. The same
 - **Billing** — value-driven discount % (0–100) and ± adjustment with a mandatory
   reason; **atomic sequential bill numbers** (`next_bill_no()` RPC) with a DB
   unique index so numbers can never collide or duplicate.
+- **Kitchen tickets (KOT)** — each ticket carries only the units added since the last one.
+  Sent units are listed in `kot` on the item, inside `mh_customers.items`. The whole order
+  can be printed again and is marked as a repeat.
 - **Printing / sharing** — thermal ESC/POS (Web Bluetooth / WebSocket relay /
   network printer), browser Print, Save PDF, Save Image (JPEG), **WhatsApp bill as
   a structured JPEG** (Web Share), SMS, and a UPI "pay instantly" deep link.

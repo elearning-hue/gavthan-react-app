@@ -17,7 +17,7 @@
 import './config-init.js'; // MUST be first: populates window.GH_CONFIG before app code reads it
 import React from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { rawTotal, discountAmt, adjustAmt, finalTotal, itemTimes, removalOf, stamp } from './orders.js';
+import { rawTotal, discountAmt, adjustAmt, finalTotal, itemTimes, removalOf, stamp, kotNew, kotStarted, kotSent } from './orders.js';
 import { createStore, forgetOrders } from './store.js';
 import { ask, askFor, say, oops, setTranslate, openModal } from './dialogs.js';
 import { ESCPOS, ThermalPrinter } from './thermal-print.js';
@@ -512,6 +512,10 @@ var MR={
   'Not sent yet: {n}.':'अजून पाठवायचे: {n}.',
   'You will be signed out in 1 minute. Tap anywhere to stay signed in.':'1 मिनिटात साइन आउट होईल. साइन इन राहण्यासाठी कुठेही टॅप करा.',
   'Not sent yet':'अजून पाठवले नाही',
+  '{n} new':'{n} नवीन','New items':'नवीन पदार्थ','Whole order':'पूर्ण ऑर्डर','Print again':'पुन्हा प्रिंट करा',
+  'Nothing new since the last KOT.':'शेवटच्या KOT नंतर काही नवीन नाही.',
+  'Printing sends the whole order again, marked as a repeat.':'प्रिंट केल्यास पूर्ण ऑर्डर पुन्हा जाईल; त्यावर REPEAT लिहिलेले असेल.',
+  'Marked as sent to the kitchen. If it did not print, open KOT and pick Whole order.':'किचनला पाठवले अशी नोंद झाली. प्रिंट झाले नसेल तर KOT उघडून पूर्ण ऑर्डर निवडा.',
   'No items to send to kitchen.':'किचनला पाठवायला पदार्थ नाहीत.',
   'Often ordered':'नेहमीचे',
   'See order':'ऑर्डर पहा',
@@ -669,6 +673,7 @@ function escHtml(s){
 // Avoids the broken hidden-iframe + DOM-injection paths (3rd-party Bluetooth printer apps
 // re-render the parent DOM and capture the whole app). Must be called synchronously from a
 // click handler so popup blockers allow it. Falls back to a download-as-HTML if blocked.
+// Returns false only when nothing could be handed over.
 function printInNewWindow(title,css,bodyHtml){
   var html='<!DOCTYPE html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>'+escHtml(title)+'</title><style>'+css+'</style></head><body>'+bodyHtml+'<script>window.onload=function(){setTimeout(function(){try{window.focus();window.print();}catch(e){}},250);};window.onafterprint=function(){setTimeout(function(){try{window.close();}catch(e){}},300);};<\/script></body></html>';
   var w=null;
@@ -683,16 +688,18 @@ function printInNewWindow(title,css,bodyHtml){
       document.body.appendChild(a);a.click();document.body.removeChild(a);
       setTimeout(function(){URL.revokeObjectURL(url);},1000);
       oops('Popup blocked. The receipt was downloaded instead: open it and print from your browser.');
-    }catch(e){oops('Print failed: popup blocked and download fallback errored ('+e.message+').');}
-    return;
+    }catch(e){oops('Print failed: popup blocked and download fallback errored ('+e.message+').');return false;}
+    return true;
   }
   try{
     w.document.open();
     w.document.write(html);
     w.document.close();
+    return true;
   }catch(e){
     try{w.close();}catch(_){}
     oops('Print failed: '+e.message);
+    return false;
   }
 }
 // Format a bill number as INV-00001
@@ -1556,6 +1563,7 @@ function App(props){
       return storeRef.current.remove(cid).then(function(){setSelId(function(p){return p===cid?null:p;});say('Deleted.');});
     }).catch(function(e){oops(syncText(e));});
   }
+  function markKot(cid,ch){storeRef.current.change(cid,ch);}
   function setDiscount(cid,pct){
     var p=Math.max(0,Math.min(100,Number(pct)||0)); // clamp 0–100% (input max is advisory only)
     patchIfNew(cid,{discount_on:p>0,discount_pct:p});
@@ -1801,7 +1809,7 @@ function App(props){
       appErr&&h('div',{className:'msg-err row bw',role:'alert'},h('span',null,appErr),ib('x','Close',function(){setAppErr('');})),
       !sync.whole&&['history','manager','customers'].indexOf(tab)!==-1&&h('div',{className:'msg-ok row',role:'status'},online&&h('span',{className:'spin'}),
         h('span',null,t(online?'Loading older bills…':'Older bills show here once there is a connection.'))),
-      tab==='orders'  &&h(OrdersTab,  {active,popular,unsent:sync.unsent,online:online,ready:sync.ready,menu,cats,selId,setSelId,upsertItem,settle,delCust,setBillId,menuErr,setDiscount,setAdjustment,updateCustomer,onNew:function(){setTab('new');}}),
+      tab==='orders'  &&h(OrdersTab,  {active,popular,unsent:sync.unsent,online:online,ready:sync.ready,menu,cats,selId,setSelId,upsertItem,settle,delCust,setBillId,markKot,menuErr,setDiscount,setAdjustment,updateCustomer,onNew:function(){setTab('new');}}),
       tab==='new'     &&h(NewTab,     {addCust,todayCnt:todayCount(custs),allCusts:custs,admin}),
       tab==='history' &&h(HistoryTab, {settled,todayRev,todaySett,cats,setBillId,delCust,admin,userEmail:user.email,users}),
       tab==='menu'    &&admin&&h(MenuTab,{cats,saveCats,menu,addMenuItem,updateMenuItem,deleteMenuItem,toggleMenuAvail,reorderItems}),
@@ -1863,7 +1871,7 @@ function OrdersTab(props){
   var open=selId?active.find(function(c){return c.id===selId;}):null;
   // key=c.id → switching orders remounts the panel, resetting its local
   // discount/adjustment/reason inputs instead of carrying over stale values.
-  function panel(c){return h(OrderPanel,{key:c.id,popular:props.popular,wide:wide,cust:c,menu,cats,upsertItem,settle,delCust,setBillId,setDiscount:props.setDiscount,setAdjustment:props.setAdjustment,updateCustomer:props.updateCustomer});}
+  function panel(c){return h(OrderPanel,{key:c.id,popular:props.popular,wide:wide,cust:c,menu,cats,upsertItem,settle,delCust,setBillId,markKot:props.markKot,setDiscount:props.setDiscount,setAdjustment:props.setAdjustment,updateCustomer:props.updateCustomer});}
   // On a phone the open table moves to the top, so its menu is not left below the fold.
   useEffect(function(){
     var el=!wide&&selId&&document.querySelector('.ccard.sel');
@@ -1905,6 +1913,16 @@ function OrderPanel(props){
   var _adj=useState(String(cust.adjustment||''));var adj=_adj[0];var setAdj=_adj[1];
   var _reason=useState(cust.reason||'');var reason=_reason[0];var setReason=_reason[1];
   var _kot=useState(false);var kotOpen=_kot[0];var setKotOpen=_kot[1];
+  // A KOT carries only what the kitchen has not had. The whole order can be printed again,
+  // for a lost ticket or a print that failed; that ticket says it is a repeat.
+  var _kotAll=useState(false);var kotAll=_kotAll[0];var setKotAll=_kotAll[1];
+  var kotFresh=kotNew(cust),kotAgain=kotStarted(cust);
+  var kotCount=kotFresh.reduce(function(s,i){return s+i.qty;},0);
+  var kotItems=kotAll?cust.items:kotFresh;
+  function openKot(){
+    if(!cust.items.length){oops('No items to send to kitchen.');return;}
+    setKotAll(kotCount===0);setKotOpen(true);
+  }
   var billRef=React.useRef(null);
   // Reason is needed (enabled + mandatory) whenever a discount % or a non-zero adjustment is entered.
   // Derived from live input state so it toggles instantly as the user types.
@@ -1924,17 +1942,20 @@ function OrderPanel(props){
   var aAmt=adjustAmt(cust);
   var grand=finalTotal(cust);
   function printKOT(){
-    if(!cust.items.length){oops('No items to send to kitchen.');return;}
-    var css='*{box-sizing:border-box}body{font-family:"Courier New","Liberation Mono",Consolas,monospace;font-size:12pt;padding:3mm;max-width:74mm;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-text-size-adjust:none;text-size-adjust:none}h2{text-align:center;font-size:17px;margin:0 0 2px}.sub{text-align:center;font-size:11px;color:#444;margin-bottom:8px;border-bottom:1px dashed #999;padding-bottom:6px}.inf{font-size:12px;margin-bottom:2px}.it{display:flex;justify-content:space-between;font-size:15px;font-weight:bold;padding:5px 0;border-bottom:1px dotted #ccc}.q{min-width:36px;text-align:right}.tm{font-size:9px;color:#777;font-weight:normal}.foot{text-align:center;font-size:10px;color:#777;margin-top:10px}';
-    var rows=cust.items.map(function(i){
+    if(!kotItems.length){oops('Nothing new since the last KOT.');return;}
+    var tag=!kotAgain?'':kotAll?'REPEAT - WHOLE ORDER':'ADDED ITEMS ONLY';
+    var css='*{box-sizing:border-box}body{font-family:"Courier New","Liberation Mono",Consolas,monospace;font-size:12pt;padding:3mm;max-width:74mm;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact;-webkit-text-size-adjust:none;text-size-adjust:none}h2{text-align:center;font-size:17px;margin:0 0 2px}.sub{text-align:center;font-size:11px;color:#444;margin-bottom:8px;border-bottom:1px dashed #999;padding-bottom:6px}.inf{font-size:12px;margin-bottom:2px}.it{display:flex;justify-content:space-between;font-size:15px;font-weight:bold;padding:5px 0;border-bottom:1px dotted #ccc}.q{min-width:36px;text-align:right}.tm{font-size:9px;color:#777;font-weight:normal}.foot{text-align:center;font-size:10px;color:#777;margin-top:10px}.tag{text-align:center;font-size:14px;font-weight:bold;border:2px solid #000;padding:3px;margin-bottom:6px}';
+    var rows=kotItems.map(function(i){
       var tms=itemTimes(i);
       var tStr=tms.length?'<br/><span class="tm">'+escHtml(tms.map(timeOf).join(' · '))+'</span>':'';
       return'<div class="it"><span>'+escHtml(i.name)+tStr+'</span><span class="q">x'+(Number(i.qty)||0)+'</span></div>';
     }).join('');
-    var bodyHtml='<h2>KITCHEN ORDER</h2><div class="sub">Gavthan — KOT</div><div class="inf"><b>'+escHtml(cust.name)+'</b> &nbsp; Room/Table: <b>'+escHtml(cust.room)+'</b></div><div class="inf">'+escHtml(dateOf(cust.date))+' &nbsp; '+escHtml(timeStr())+'</div><hr/>'+rows+'<div class="foot">--- Prepare above items ---</div>';
+    var bodyHtml='<h2>KITCHEN ORDER</h2><div class="sub">Gavthan — KOT</div>'+(tag?'<div class="tag">'+tag+'</div>':'')+'<div class="inf"><b>'+escHtml(cust.name)+'</b> &nbsp; Room/Table: <b>'+escHtml(cust.room)+'</b></div><div class="inf">'+escHtml(dateOf(cust.date))+' &nbsp; '+escHtml(timeStr())+'</div><hr/>'+rows+'<div class="foot">--- Prepare above items ---</div>';
     var title='KOT_'+(cust.name||'').replace(/[^a-zA-Z0-9]/g,'');
     var fullCss='@page{size:80mm auto;margin:3mm}'+css;
-    printInNewWindow(title,fullCss,bodyHtml);
+    if(printInNewWindow(title,fullCss,bodyHtml)===false)return;
+    if(kotCount)props.markKot(cust.id,kotSent(cust));
+    say('Marked as sent to the kitchen. If it did not print, open KOT and pick Whole order.',{ms:6000});
   }
   return h('div',{className:'op'},
     props.wide&&h('div',{className:'op-head',translate:'no'},h('h2',null,cust.room),h('span',null,cust.name+(cust.phone?', '+fmtPhone(cust.phone):''))),
@@ -2010,7 +2031,7 @@ function OrderPanel(props){
       h('div',{className:'op-acts'},
         h('button',{type:'button',className:'btn btn-g settle',onClick:function(){settle(cust.id);}},ic('check'),h('span',null,t('Settle')+(cust.items.length?' '+inr(grand):''))),
         h('button',{type:'button',className:'btn',onClick:function(){setBillId(cust.id);}},btn('receipt','Bill')),
-        h('button',{type:'button',className:'btn',translate:'no',onClick:function(){if(!cust.items.length){oops('No items to send to kitchen.');return;}setKotOpen(true);}},btn('chef','KOT')),
+        h('button',{type:'button',className:'btn',translate:'no',onClick:openKot},btn('chef','KOT'),kotCount>0&&h('span',{className:'kot-new'},tf('{n} new',{n:kotCount}))),
         ib('trash','Delete',function(){delCust(cust.id);},'del')
       )
     ),
@@ -2022,6 +2043,10 @@ function OrderPanel(props){
           ib('x','Close',function(){setKotOpen(false);})
         ),
         h('div',{className:'mbody'},
+          kotAgain&&kotCount>0&&h('div',{className:'seg kot-seg'},[[false,'New items'],[true,'Whole order']].map(function(o){
+            return h('button',{key:o[1],type:'button',className:'seg-b'+(kotAll===o[0]?' on':''),'aria-pressed':kotAll===o[0],onClick:function(){setKotAll(o[0]);}},t(o[1]));
+          })),
+          kotCount===0&&h('div',{className:'hint'},t('Nothing new since the last KOT.')+' '+t('Printing sends the whole order again, marked as a repeat.')),
           // Actual kitchen-ticket preview (item names + every add-time + count) —
           // the real KOT content, not a copy of the order panel. translate:'no' keeps
           // it exactly as entered (names + the ticket format) like the printed KOT.
@@ -2029,7 +2054,7 @@ function OrderPanel(props){
             h('div',{className:'kot-room'},cust.room||'—'),
             h('div',null,cust.name||'—'),
             h('div',{className:'kot-when muted'},dateOf(cust.date)+', '+timeStr()),
-            cust.items.map(function(it){
+            kotItems.map(function(it){
               var tms=itemTimes(it);
               return h('div',{key:it.id,className:'kot-li'},
                 h('div',{className:'kot-n'},
@@ -2042,7 +2067,7 @@ function OrderPanel(props){
           )),
           h('div',{className:'two'},
             h('button',{className:'btn',onClick:function(){setKotOpen(false);}},t('Cancel')),
-            h('button',{className:'btn btn-a',onClick:function(){setKotOpen(false);printKOT();}},btn('printer','Print'))
+            h('button',{className:'btn btn-a',onClick:function(){setKotOpen(false);printKOT();}},btn('printer',kotAll&&kotAgain?'Print again':'Print'))
           )
         )
     )

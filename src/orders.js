@@ -27,6 +27,42 @@ export function itemTimes(it) {
   return it.addedAt ? [it.addedAt] : [];
 }
 
+// ── Kitchen ─────────────────────────────────────────────────────────────────
+// `kot` on an item lists the units already printed for the kitchen, by their times. It is
+// part of the order, so every device knows what went out. Units of old rows that have no
+// time count as ''.
+function units(it) {
+  var out = itemTimes(it).slice();
+  while (out.length < (Number(it.qty) || 0)) out.push('');
+  return out;
+}
+// What is in `a` beyond what is in `b`; two equal times are two units.
+function beyond(a, b) {
+  var left = b.slice();
+  return a.filter(function (x) {
+    var k = left.indexOf(x);
+    if (k === -1) return true;
+    left.splice(k, 1);
+    return false;
+  });
+}
+// The items the kitchen has not had yet, each with only its new units.
+export function kotNew(order) {
+  return (order.items || []).map(function (it) {
+    var u = beyond(units(it), it.kot || []);
+    return Object.assign({}, it, { qty: u.length, times: u.filter(Boolean) });
+  }).filter(function (it) { return it.qty > 0; });
+}
+export function kotStarted(order) {
+  return (order.items || []).some(function (it) { return (it.kot || []).length > 0; });
+}
+// The change that records everything now on this order as sent to the kitchen.
+export function kotSent(order) {
+  var sent = {};
+  (order.items || []).forEach(function (it) { sent[it.id] = units(it); });
+  return { type: 'kot', sent: sent };
+}
+
 // A time no other unit from this device has. The time doubles as the unit's identity:
 // sending the same "add" twice must add one plate, not two.
 var last = 0;
@@ -40,6 +76,7 @@ export function stamp(now) {
 // {type:'add',    item, at}            one more of an item
 // {type:'remove', mid, at}             one fewer; `at` is the unit taken off
 // {type:'patch',  fields}              name, phone, discount, adjustment, reason
+// {type:'kot',    sent}                units printed for the kitchen, by item id
 //
 // Applying a change that has already been applied leaves the order as it was. That is
 // what makes it safe to resend after a lost reply.
@@ -49,6 +86,16 @@ export function applyChange(order, ch) {
   if (ch.type === 'patch') return Object.assign({}, order, ch.fields);
 
   var items = order.items || [];
+  if (ch.type === 'kot') {
+    var changed = false;
+    var marked = items.map(function (i) {
+      var more = beyond(ch.sent[i.id] || [], i.kot || []);
+      if (!more.length) return i;
+      changed = true;
+      return Object.assign({}, i, { kot: (i.kot || []).concat(more) });
+    });
+    return changed ? Object.assign({}, order, { items: marked }) : order;
+  }
   var id = ch.type === 'add' ? ch.item.id : ch.mid;
   var at = items.findIndex(function (i) { return i.id === id; });
   var it = items[at];
@@ -84,10 +131,12 @@ function withUnits(it, qty, times) {
   delete o.addedAt; // folded into times
   return o;
 }
-// The change that takes one unit of `mid` off this order: the newest one first.
+// The change that takes one unit of `mid` off this order: one the kitchen has not had if
+// there is one, and the newest first.
 export function removalOf(order, mid) {
   var it = (order.items || []).find(function (i) { return i.id === mid; });
   if (!it) return null;
   var times = itemTimes(it);
-  return { type: 'remove', mid: mid, at: times.length ? times[times.length - 1] : null };
+  var fresh = beyond(times, it.kot || []);
+  return { type: 'remove', mid: mid, at: fresh.pop() || times[times.length - 1] || null };
 }

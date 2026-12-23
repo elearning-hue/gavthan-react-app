@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore, forgetOrders, isNetworkFault } from '../src/store.js';
-import { finalTotal, removalOf } from '../src/orders.js';
+import { finalTotal, removalOf, kotSent, kotNew } from '../src/orders.js';
 import { fakeDb, fakeDisk } from './fake-db.js';
 
 const poha = { id: 'm1', name: 'Poha', cat: 'B', price: 60 };
@@ -188,4 +188,22 @@ test('a change the database does not allow is reported, not retried for ever', a
   assert.equal(s.st.view.changes, 0);
   assert.equal(s.st.view.online, true);
   assert.equal(s.get('a').items.length, 0);
+});
+test('a KOT printed on one device is known on the other', async (t) => {
+  const s = await open([row('a')]); const z = await open(null, { db: s.db });
+  t.after(() => { s.st.stop(); z.st.stop(); });
+  await s.st.change('a', add()); await z.st.refresh();
+  z.st.change('a', add()); // not on the ticket printed next by the first device
+  await s.st.change('a', kotSent(s.get('a'))); await z.st.flush(); await z.st.refresh();
+  assert.equal(z.get('a').items[0].qty, 2);
+  assert.equal(kotNew(z.get('a'))[0].qty, 1);
+});
+test('a KOT mark that arrives after settling is dropped quietly', async (t) => {
+  const s = await open([row('a')]); t.after(s.st.stop);
+  await s.st.change('a', add());
+  Object.assign(s.srv('a'), { status: 'settled', bill_no: 9, settled_at: settled });
+  await s.st.change('a', kotSent(s.get('a')));
+  assert.equal(s.notes.length, 0);
+  assert.equal(s.st.view.changes, 0);
+  assert.equal(s.srv('a').items[0].kot, undefined);
 });

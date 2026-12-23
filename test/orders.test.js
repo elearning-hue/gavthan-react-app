@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyChange, applyChanges, removalOf, finalTotal, discountAmt, itemTimes, stamp } from '../src/orders.js';
+import { applyChange, applyChanges, removalOf, kotNew, kotSent, kotStarted, finalTotal, discountAmt, itemTimes, stamp } from '../src/orders.js';
 
 const poha = { id: 'm1', name: 'Poha', cat: 'Breakfast', price: 60 };
 const base = () => ({ id: 'a', status: 'active', items: [] });
@@ -41,4 +41,39 @@ test('totals: discount rounds to a rupee, adjustment is added', () => {
 test('stamps never repeat', () => {
   const s = Array.from({ length: 50 }, () => stamp(1000));
   assert.equal(new Set(s).size, 50);
+});
+
+const count = (o) => kotNew(o).map((i) => [i.name, i.qty, i.times]);
+test('KOT: only units added since the last ticket', () => {
+  let o = applyChanges(base(), [add('t1'), add('t2')]);
+  assert.deepEqual(count(o), [['Poha', 2, ['t1', 't2']]]);
+  assert.equal(kotStarted(o), false);
+  o = applyChange(o, kotSent(o));
+  assert.deepEqual(count(o), []);
+  assert.equal(kotStarted(o), true);
+  o = applyChanges(o, [add('t3'), { type: 'add', item: { ...poha, id: 'm2', name: 'Tea' }, at: 't4' }]);
+  assert.deepEqual(count(o), [['Poha', 1, ['t3']], ['Tea', 1, ['t4']]]);
+  assert.equal(finalTotal(o), 240); // the mark changes no money
+});
+test('KOT: marking twice is the same as once, and misses nothing added meanwhile', () => {
+  const o = applyChanges(base(), [add('t1')]);
+  const mark = kotSent(o);
+  const later = applyChanges(o, [add('t2'), mark, mark]);
+  assert.deepEqual(count(later), [['Poha', 1, ['t2']]]);
+  const once = applyChange(o, mark);
+  assert.equal(applyChange(once, mark), once);
+});
+test('KOT: taking one off removes an unsent unit first', () => {
+  let o = applyChanges(base(), [add('t1')]);
+  o = applyChanges(o, [kotSent(o), add('t2')]);
+  o = applyChange(o, removalOf(o, 'm1'));
+  assert.deepEqual(count(o), []);
+  o = applyChanges(o, [removalOf(o, 'm1'), add('t3')]); // sent unit cancelled, dish ordered again
+  assert.deepEqual(count(o), [['Poha', 1, ['t3']]]);
+});
+test('KOT: old units without a time, and two units with the same time', () => {
+  let o = { id: 'a', items: [{ ...poha, qty: 3 }, { ...poha, id: 'm2', name: 'Tea', qty: 2, times: ['x', 'x'] }] };
+  assert.deepEqual(count(o), [['Poha', 3, []], ['Tea', 2, ['x', 'x']]]);
+  o = applyChanges(o, [kotSent(o), add('t1')]);
+  assert.deepEqual(count(o), [['Poha', 1, ['t1']]]);
 });

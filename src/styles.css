@@ -346,6 +346,8 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
 .ord-a{min-width:56px;text-align:right;font-weight:600}
 .op-adj{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
 .op-why{display:block;margin-top:12px}
+.kot-new{margin-left:6px;font-size:var(--fs-1);font-weight:600;color:var(--primary-ink);white-space:nowrap}
+.kot-seg{margin-bottom:16px}
 .kot-room{font-size:32px;font-weight:700;font-stretch:88%;line-height:1.1}
 .kot-when{border-bottom:1px dashed var(--slip-rule);padding-bottom:8px}
 .kot-li{padding:8px 0;border-bottom:1px dashed var(--slip-rule)}

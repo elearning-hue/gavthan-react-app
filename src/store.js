@@ -225,6 +225,11 @@ export function createStore({ db, signedIn, uid, disk, onChange, onNotice, now =
       await session();
       const cur = await one(db.from(TABLE).select('*').eq('id', cid).maybeSingle());
       let saved;
+      // A kitchen mark means nothing once the order is closed: drop it without a message.
+      if ((!cur || cur.status !== 'active') && list.every((c) => c.type === 'kot')) {
+        if (cur) done(cid, cur, list); else { rows.delete(cid); touched.set(cid, ++tick); settleQueue(list); emit(); }
+        return;
+      }
       if (!cur) {
         const first = list[0];
         if (first.type !== 'create') throw new SyncError('closed', 'deleted');
