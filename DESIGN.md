@@ -83,6 +83,8 @@ big figures, wide (118%) for the wordmark, normal everywhere else.
 - Nothing on screen is smaller than 12px. Inputs are 16px on phones so iOS does not zoom.
 - Sentence case. No italics, no tracked capitals.
 - Amounts go through `inr()`, so they are always written ₹1,735.
+- The files are in `src/fonts`. The rupee sign has its own, so English screens skip the
+  Devanagari file. Devanagari has no width axis.
 - The font sits .16em high in its box. `styles.css` corrects that under "Optical centring";
   give new controls the same treatment.
 
@@ -112,6 +114,16 @@ Slips 3px, controls 8px, panels 10px, dialogs 16px.
 - `.slip > .cur-order` is the paper slip. Add `.receipt` when it is the customer's copy, which
   stays white in the dark theme.
 - `.led` is a ledger row, shared by History and Customers.
+
+**Questions and messages** come from `dialogs.js`: `ask`, `askFor`, `say`, `oops`. Never
+`alert`, `confirm` or `prompt`. The title is the question with the thing in it ("Settle Table 4
+for ₹310?"), the button is the verb. Destructive questions start on Cancel. Windows use `Modal`,
+which is a `<dialog>`.
+
+**Running total on phones** (`.op-peek`) sticks above the bottom bar while the menu scrolls.
+Anything sticky needs `body` to stay `overflow-x:clip`; `hidden` switches it off.
+
+**New text** goes through `t()` or `tf()` and needs a Marathi entry. `npm test` lists what is missing.
 
 ## Do's and don'ts
 
