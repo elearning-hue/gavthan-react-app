@@ -72,7 +72,7 @@ bill and the sign-in page. Never use it for an ordinary panel.
   "selected" or "today". Use `--primary-ink` when it has to be text; `--primary` is only a fill.
 - **Green** is money settled or taken off the bill. The Settle button is the only large green.
 - **Red** destroys or reports a failure.
-- In a chart one mark carries the signal and the rest use `--bar`.
+- In a chart one mark carries the signal and the rest use `--bar`. Leave out the hours with no bills.
 
 ## Typography
 
@@ -93,7 +93,11 @@ big figures, wide (118%) for the wordmark, normal everywhere else.
 - **Phone:** one column. The order opens inside its own card. The bottom bar holds the tabs.
 - **From 1024px:** a 224px rail, then tables on the left and the open order on the right.
 - **From 1240px:** the open order splits into menu and slip; history becomes one line per bill.
-- The table name is the largest text on an order card. Staff look for tables, not names.
+- The table name is the largest text on an order card. Staff look for tables, not names. Beside it,
+  a chef's hat and "5 new" say what the kitchen has not had, in the words of the KOT button.
+- With no order open, the right side shows what is owed and what still has to go to the kitchen
+  (`FloorSummary`). It has no buttons: the menu opens in that spot, so a double tap would add a dish.
+- A new order puts the form first and the guest search beside it. On phones the search comes first.
 
 ## Elevation and depth
 
@@ -113,7 +117,10 @@ Slips 3px, controls 8px, panels 10px, dialogs 16px.
 - `.seg` picks one view. `.cats` picks one category.
 - `.slip > .cur-order` is the paper slip. Add `.receipt` when it is the customer's copy, which
   stays white in the dark theme.
-- `.led` is a ledger row, shared by History and Customers.
+- `.led` is a ledger row, shared by History and Customers. In History, `.led-day` heads each day
+  with its bills and total, counted over the whole filtered list and not only the page shown.
+- `.mi-pick.in` is a dish on this order. Only those rows carry the signal; the other `+` buttons
+  stay plain.
 
 **Questions and messages** come from `dialogs.js`: `ask`, `askFor`, `say`, `oops`. Never
 `alert`, `confirm` or `prompt`. The title is the question with the thing in it ("Settle Table 4

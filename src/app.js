@@ -660,7 +660,13 @@ var MR={
   'dish':'पदार्थ',
   'dishes':'पदार्थ',
   'order':'ऑर्डर',
-  'orders':'ऑर्डर'
+  'orders':'ऑर्डर',
+  'open table':'सुरू टेबल',
+  'open tables':'सुरू टेबल',
+  'Open bills':'सुरू बिले',
+  'To send to the kitchen':'किचनला पाठवायचे',
+  'Every item on these tables has gone to the kitchen.':'या टेबलांचे सर्व पदार्थ किचनला पाठवले आहेत.',
+  '{n} new for the kitchen':'किचनसाठी {n} नवीन'
 };
 // Translate an interface string; unknown strings fall through unchanged.
 function t(s){if(I18N_LANG!=='mr'||s==null)return s;var v=MR[s];return v!==undefined?v:s;}
@@ -753,6 +759,12 @@ function fmtBill(n){
   return 'INV-'+String(n).padStart(5,'0');
 }
 // Format a specific ISO timestamp (used for bill date — may be backdated)
+var DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+// "Today", "Yesterday", or "Tue 22/12/2026": the heading over a day's bills.
+function dayName(d){
+  var y=new Date();y.setDate(y.getDate()-1);
+  return d.toDateString()===new Date().toDateString()?t('Today'):d.toDateString()===y.toDateString()?t('Yesterday'):t(DOW[d.getDay()])+' '+dateOf(d);
+}
 function dateOf(iso){return new Date(iso).toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric'});}
 function timeOf(iso){return new Date(iso).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});}
 // The official, IMMUTABLE "Bill Date & Time" printed on every invoice surface
@@ -1969,17 +1981,41 @@ function OrdersTab(props){
       h('div',null,
         list.length===0&&h('div',{className:'empty'},t('No matches.')),
         list.map(function(c){
-          var on=c.id===selId,n=itemCount(c);
+          var on=c.id===selId,n=itemCount(c),k=unitsNew(c);
           return h('div',{key:c.id,className:'ccard'+(on?' sel':'')},
             h('button',{type:'button',className:'tk',translate:'no','aria-expanded':on,onClick:function(){setSelId(on?null:c.id);}},
-              h('span',{className:'tk-room'},c.room),
+              h('span',{className:'tk-room'},c.room,k>0&&h('span',{className:'tk-new',title:tf('{n} new for the kitchen',{n:k})},ic('chef',16),tf('{n} new',{n:k}))),
               n?h('span',{className:'tk-amt'},inr(finalTotal(c))):h('span',{className:'tk-amt none'},t('No items yet')),
               h('span',{className:'tk-who'},c.name+(c.phone?', '+fmtPhone(c.phone):'')),
               unsent.indexOf(c.id)!==-1&&!props.online?h('span',{className:'tk-when wait'},t('Not sent yet')):h('span',{className:'tk-when'},(n?plural(n,'item','items')+', ':'')+shortWhen(c.date))),
             on&&!wide&&panel(c));
         })),
-      wide&&h('div',{className:'floor-pane'+(open?'':' idle')},open?panel(open):h('div',null,t('Pick a table to see its order.'),h('div',{className:'keys'},h('kbd',null,'/'),' '+t('Search'),h('kbd',null,'N'),' '+t('New order')))))
+      wide&&h('div',{className:'floor-pane'+(open?'':' idle')},open?panel(open):h(FloorSummary,{active:active})))
   );
+}
+// How many units on this order the kitchen has not had.
+function unitsNew(c){return kotNew(c).reduce(function(s,i){return s+i.qty;},0);}
+// Beside the tables while none is open: what is owed, and what still has to go to the kitchen.
+// Reading only. A button here would sit where the menu appears, and a double tap would add a dish.
+function FloorSummary(props){
+  var active=props.active;
+  var waiting=active.map(function(c){return {c:c,items:kotNew(c)};}).filter(function(w){return w.items.length;});
+  return h('div',{className:'fs'},
+    h('div',{className:'fs-top'},
+      h('div',null,
+        h('div',{className:'ttl',style:{margin:0}},t('Open bills')),
+        h('div',{className:'day-v'},inr(active.reduce(function(s,c){return s+finalTotal(c);},0))),
+        h('div',{className:'day-s'},plural(active.length,'open table','open tables'))),
+      h('div',{className:'fs-tip'},t('Pick a table to see its order.'),
+        h('div',{className:'keys'},h('kbd',null,'/'),' '+t('Search'),h('kbd',null,'N'),' '+t('New order')))),
+    waiting.length?h('section',null,
+      h('div',{className:'ttl fs-h'},t('To send to the kitchen')),
+      h('div',{className:'fs-list'},waiting.map(function(w){
+        return h('div',{key:w.c.id,className:'fs-t',translate:'no'},
+          h('b',null,w.c.room),
+          h('ul',null,w.items.map(function(i){return h('li',{key:i.id},h('span',null,i.name),h('span',null,'×'+i.qty));})));
+      }))):
+      active.some(function(c){return itemCount(c);})&&h('div',{className:'fs-done'},ic('check'),h('span',null,t('Every item on these tables has gone to the kitchen.'))));
 }
 
 var POPULAR='*popular';
@@ -2218,6 +2254,7 @@ function NewTab(props){
   var _phone=useState('');var phone=_phone[0];var setPhone=_phone[1];
   var _msg=useState('');var msg=_msg[0];var _good=useState(false);var good=_good[0];
   function setMsg(s,ok){_msg[1](s);_good[1](!!ok);}
+  var wide=useWide(1024);
   var _busy=useState(false);var busy=_busy[0];var setBusy=_busy[1];
   var _search=useState('');var search=_search[0];var setSearch=_search[1];
   // Bill date — default today, allow up to 15 days back
@@ -2296,9 +2333,8 @@ function NewTab(props){
 
   var hasContacts=!!(navigator.contacts&&navigator.contacts.select);
 
-  return h('div',null,h('div',{className:'form-col'},
-    // Repeat-customer search card
-    pastCustomers.length>0&&h('div',{className:'card'},
+  // Phones: the search first, because it fills the form. Computers: the form, with the search beside it.
+  var again=pastCustomers.length>0&&h('div',{key:'again',className:'card'},
       h('div',{className:'ttl'},t('Been here before?')),
       h('div',{className:'hint'},t('Search by name or phone to fill the form.')),
       h('input',{'data-search':'',type:'search',placeholder:t('Name or phone'),'aria-label':t('Name or phone'),value:search,onChange:function(e){setSearch(e.target.value);}}),
@@ -2311,49 +2347,51 @@ function NewTab(props){
         })
       ),
       search.length>=2&&matches.length===0&&h('div',{className:'hint'},t('No matches.'))
-    ),
-    h('div',{className:'card'},
+    );
+  var form=h('div',{key:'form',className:'card'},
       h('div',{className:'ttl'},t('New order')),
       h('div',{className:'hint'},t("Today's customers")+': '+todayCnt),
-      h('div',{className:'fld'},
-        h('span',{className:'lbl'},t('Name')),
-        h('input',{value:name,onChange:function(e){setName(e.target.value);},'aria-label':t('Name'),placeholder:t('Customer name'),onKeyDown:function(e){if(e.key==='Enter')submit();}})
-      ),
-      h('div',{className:'fld'},
-        h('span',{className:'lbl'},t('Room or table')),
-        h('input',{value:room,onChange:function(e){setRoom(e.target.value);},'aria-label':t('Room or table'),placeholder:t('Room 5 or Table 3'),onKeyDown:function(e){if(e.key==='Enter')submit();}})
-      ),
-      h('div',{className:'fld'},
-        h('span',{className:'lbl'},t('Phone (optional)')),
-        h('div',{className:'row',style:{gap:4}},
-          h('input',{value:phone,onChange:function(e){setPhone(e.target.value);},'aria-label':t('Phone'),type:'tel',placeholder:t('10 digits'),onKeyDown:function(e){if(e.key==='Enter')submit();},style:{flex:1}}),
-          hasContacts&&ib('smartphone','Pick from phone contacts',pickFromContacts)
+      h('div',{className:'form-two'},
+        h('div',{className:'fld'},
+          h('span',{className:'lbl'},t('Name')),
+          h('input',{value:name,onChange:function(e){setName(e.target.value);},'aria-label':t('Name'),placeholder:t('Customer name'),onKeyDown:function(e){if(e.key==='Enter')submit();}})
         ),
-        !hasContacts&&h('div',{className:'hint'},t('Chrome on Android can fill this from your contacts.'))
-      ),
-      h('div',{className:'fld'},
-        h('span',{className:'lbl'},t('Bill date')),
-        admin
-          ? h('div',null,
-              h('input',{type:'date',value:billDate,min:minYMD,max:todayYMD,
-                onChange:function(e){
-                  var v=e.target.value||todayYMD;
-                  // Hard-clamp — browsers' native min/max are advisory; typed/pasted dates can escape them
-                  if(v>todayYMD) v=todayYMD;
-                  else if(v<minYMD){setMsg(t('A bill can be dated back 15 days at most.'));v=minYMD;setTimeout(function(){setMsg('');},3000);}
-                  setBillDate(v);
-                }}),
-              billDate!==todayYMD&&h('div',{className:'say bad'},tf('This bill will be dated {d}.',{d:billDate}))
-            )
-          : h('div',null,
-              h('input',{type:'date',value:todayYMD,disabled:true}),
-              h('div',{className:'hint'},t('Only an admin can change the bill date.'))
-            )
+        h('div',{className:'fld'},
+          h('span',{className:'lbl'},t('Room or table')),
+          h('input',{value:room,onChange:function(e){setRoom(e.target.value);},'aria-label':t('Room or table'),placeholder:t('Room 5 or Table 3'),onKeyDown:function(e){if(e.key==='Enter')submit();}})
+        ),
+        h('div',{className:'fld'},
+          h('span',{className:'lbl'},t('Phone (optional)')),
+          h('div',{className:'row',style:{gap:4}},
+            h('input',{value:phone,onChange:function(e){setPhone(e.target.value);},'aria-label':t('Phone'),type:'tel',placeholder:t('10 digits'),onKeyDown:function(e){if(e.key==='Enter')submit();},style:{flex:1}}),
+            hasContacts&&ib('smartphone','Pick from phone contacts',pickFromContacts)
+          ),
+          !hasContacts&&h('div',{className:'hint'},t('Chrome on Android can fill this from your contacts.'))
+        ),
+        h('div',{className:'fld'},
+          h('span',{className:'lbl'},t('Bill date')),
+          admin
+            ? h('div',null,
+                h('input',{type:'date',value:billDate,min:minYMD,max:todayYMD,
+                  onChange:function(e){
+                    var v=e.target.value||todayYMD;
+                    // Hard-clamp — browsers' native min/max are advisory; typed/pasted dates can escape them
+                    if(v>todayYMD) v=todayYMD;
+                    else if(v<minYMD){setMsg(t('A bill can be dated back 15 days at most.'));v=minYMD;setTimeout(function(){setMsg('');},3000);}
+                    setBillDate(v);
+                  }}),
+                billDate!==todayYMD&&h('div',{className:'say bad'},tf('This bill will be dated {d}.',{d:billDate}))
+              )
+            : h('div',null,
+                h('input',{type:'date',value:todayYMD,disabled:true}),
+                h('div',{className:'hint'},t('Only an admin can change the bill date.'))
+              )
+        )
       ),
       h('button',{className:'btn btn-a',style:{width:'100%'},onClick:submit,disabled:busy},busy&&h('span',{className:'spin'}),t('Start order')),
       msg&&h('div',{className:'say '+(good?'ok':'bad'),role:'status'},msg)
-    )
-  ));
+    );
+  return h('div',null,h('div',{className:'form-col'},wide?[form,again]:[again,form]));
 }
 
 // ── HISTORY TAB ────────────────────────────────────
@@ -2376,7 +2414,7 @@ function billRow(c,by,onBill,onDel){
     h('div',{className:'led-who',translate:'no'},c.name+' ',h('span',null,c.room)),
     h('div',{className:'led-ref'},
       c.bill_no&&h('span',null,fmtBill(c.bill_no)),
-      c.settled_at&&h('span',null,fmtDT(billDateTime(c))),
+      c.settled_at&&h('span',null,timeOf(billDateTime(c))),
       by&&h('span',{translate:'no'},by)),
     h('div',{className:'led-what',translate:'no'},
       items.slice(0,3).map(function(i){return i.name+' ×'+i.qty;}).join(', ')+(items.length>3?' +'+(items.length-3):''),
@@ -2442,6 +2480,9 @@ function HistoryTab(props){
   var totalPages=Math.max(1,Math.ceil(shown.length/PAGE_SIZE));
   var safePage=Math.min(page,totalPages-1);
   var pageItems=shown.slice(safePage*PAGE_SIZE,(safePage+1)*PAGE_SIZE);
+  // A day's heading counts every bill of that day that matches the filters, on this page or not.
+  function dayKey(c){var d=billDateTime(c);return d?new Date(d).toDateString():'';}
+  var dayTot={};shown.forEach(function(c){var k=dayKey(c),d=dayTot[k]||(dayTot[k]={n:0,rev:0});d.n++;d.rev+=finalTotal(c);});
 
   function exportCSV(){lib.xlsx().then(writeSheet).catch(libFail);}
   function writeSheet(XLSX){
@@ -2565,10 +2606,13 @@ function HistoryTab(props){
         shown.length>0&&h('span',null,t('Total')+' ',h('b',null,inr(shownRev)))
       ),
       shown.length===0?h('div',{className:'empty'},t(settled.length===0?'Every bill you settle is kept here.':'No bill matches these filters.')):
-      pageItems.map(function(c){
+      pageItems.map(function(c,i){
+        var k=dayKey(c),first=k&&(i===0||dayKey(pageItems[i-1])!==k);
         var su=staffList.find(function(u){return u.email===c.added_by;});
-        return billRow(c,initCap(su?(su.display_name||su.email.split('@')[0]):(c.added_by||'')),
-          function(){setBillId(c.id);},function(){delCust(c.id);});
+        return h(React.Fragment,{key:c.id},
+          first&&h('h3',{className:'led-day'},h('span',null,dayName(new Date(k))),h('span',null,plural(dayTot[k].n,'bill','bills')+', '+inr(dayTot[k].rev))),
+          billRow(c,initCap(su?(su.display_name||su.email.split('@')[0]):(c.added_by||'')),
+          function(){setBillId(c.id);},function(){delCust(c.id);}));
       }),
       shown.length>PAGE_SIZE&&h(Pager,{page:safePage,total:totalPages,go:setPage})
     )
@@ -3158,7 +3202,6 @@ function ManagerTab(props){
   for(var i=6;i>=0;i--){var d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);days.push({d:d,key:d.toDateString(),rev:0,bills:0});}
   settled.forEach(function(c){var k=billDate(c).toDateString();var slot=null;for(var j=0;j<days.length;j++)if(days[j].key===k){slot=days[j];break;}if(slot){slot.rev+=finalTotal(c);slot.bills++;}});
   var maxDay=Math.max.apply(null,[1].concat(days.map(function(x){return x.rev;})));
-  var DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
   // ── Period-filtered breakdowns ──
   function inPeriod(c){
@@ -3197,6 +3240,11 @@ function ManagerTab(props){
   var hours=[];for(var hh=0;hh<24;hh++)hours.push(0);
   pbills.forEach(function(c){hours[billDate(c).getHours()]++;});
   var maxHour=Math.max.apply(null,[1].concat(hours));
+  // Only the hours with bills, and at least eight so one sale is not a wall.
+  var h0=hours.findIndex(Boolean),h1=23;while(h1>h0&&!hours[h1])h1--;
+  h0=Math.max(0,h0);while(h1-h0<7){if(h1<23)h1++;else h0--;}
+  var open=hours.slice(h0,h1+1),every=open.length>12?3:2;
+  function hour12(x){return (x%12||12)+(x<12?' am':' pm');}
 
   var perLabel={today:'Today','7d':'Last 7 days','30d':'Last 30 days',all:'All time'}[per];
 
@@ -3230,7 +3278,7 @@ function ManagerTab(props){
     ),
     // ── 7-day bar chart: today is the bar being watched ──
     h('div',{className:'panel week'},
-      h('div',{className:'panel-h'},h('span',null,t('Last 7 days')),h('span',{className:'muted'},inr(days.reduce(function(s,x){return s+x.rev;},0)))),
+      h('div',{className:'panel-h'},h('span',null,t('Last 7 days')),h('span',{className:'muted'},t('Total')+' '+inr(days.reduce(function(s,x){return s+x.rev;},0)))),
       h('div',{className:'bars'},days.map(function(x,idx){
         return h('div',{key:x.key,className:'bar-col'+(idx===6?' now':''),title:plural(x.bills,'bill','bills')},
           h('div',{className:'bar-track'},
@@ -3252,14 +3300,14 @@ function ManagerTab(props){
     panel('Sales by category',t(perLabel),ranked(topCats,function(ct){
       return rankRow(ct.cat,h(React.Fragment,null,h(Chip,{cat:ct.cat}),ct.cat),ct.rev/maxCatRev,inr(ct.rev));
     })),
-    panel('Sales by staff',inr(perRev),ranked(topStaff,function(st){
+    panel('Sales by staff',t('Total')+' '+inr(perRev),ranked(topStaff,function(st){
       return rankRow(st.email,h(React.Fragment,null,staffName(st.email),h('small',null,plural(st.bills,'bill','bills'))),st.rev/maxStaffRev,inr(st.rev));
     })),
     panel('Busiest hours',t(perLabel),pbills.length>0&&h('div',null,
-      h('div',{className:'hrs'},hours.map(function(v,hr){
-        return h('i',{key:hr,className:v===maxHour?'top':'',title:hr+':00, '+plural(v,'bill','bills'),style:{height:(v/maxHour*100)+'%'}});
+      h('div',{className:'hrs'},open.map(function(v,i){
+        return h('i',{key:i,className:v===maxHour?'top':'',title:hour12(h0+i)+', '+plural(v,'bill','bills'),style:{height:(v/maxHour*100)+'%'}});
       })),
-      h('div',{className:'hrs-x'},['12 am','6 am','12 pm','6 pm'].map(function(l){return h('span',{key:l},l);}))))
+      h('div',{className:'hrs-x'},open.map(function(v,i){return h('span',{key:i},i%every===0?hour12(h0+i):'');}))))
   );
 }
 
