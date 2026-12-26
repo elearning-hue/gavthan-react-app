@@ -1896,9 +1896,7 @@ function App(props){
           h('span',{className:admin?'badge-admin':'badge-user'},t(admin?'Admin':'Staff'))),
         h('div',{className:'side-tools'},
           h('span',{className:'side-tool'},h(TranslateToggle,null),h('span',{className:'side-lbl'},t('Language'))),
-          h('span',{className:'side-tool'},
-            h('button',{className:'theme-toggle',title:t('Appearance'),'aria-label':t('Appearance'),onClick:function(){setAppearOpen(true);}},ic('palette')),
-            h('span',{className:'side-lbl'},t('Colours')))),
+          h('button',{className:'theme-toggle','aria-label':t('Colours'),title:t('Colours'),onClick:function(){setAppearOpen(true);}},ic('palette'),h('span',{className:'so-tx'},t('Colours')))),
         h('button',{className:'side-signout','aria-label':t('Sign Out'),title:t('Sign Out'),onClick:logout},ic('power'),h('span',{className:'so-tx'},t('Sign Out')))
       )
     ),
