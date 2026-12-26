@@ -3,35 +3,40 @@ version: alpha
 name: Gavthan
 description: Billing for one Maharashtrian restaurant. Staff open a table, add items and settle, on a phone or at the counter, in Marathi or English.
 colors:
-  ground: "#e8ebe9"
+  ground: "#ece5e9"
   surface: "#ffffff"
-  ink: "#17201b"
-  muted: "#4b5850"
-  line: "#d6ddd8"
+  ink: "#2a0e1c"
+  muted: "#604653"
+  line: "#e0d4db"
+  cloth: "#4a0f2e"
+  on-cloth: "#fdf1f6"
+  zari: "#dba33a"
   signal: "#f59e0b"
   on-signal: "#0a0d14"
   settle: "#17703f"
   danger: "#a81c1c"
-  ground-dark: "#101412"
-  surface-dark: "#191f1c"
-  ink-dark: "#edf2ef"
-  muted-dark: "#aebab3"
+  ground-dark: "#150910"
+  surface-dark: "#22141d"
+  ink-dark: "#f8edf2"
+  muted-dark: "#cbb3bf"
+  cloth-dark: "#380922"
+  here-dark: "#6b1c46"
 typography:
   figure:
-    fontFamily: Anek Devanagari
-    fontSize: 56px
-    fontWeight: 700
+    fontFamily: Yatra One
+    fontSize: 64px
+    fontWeight: 400
   table:
-    fontFamily: Anek Devanagari
-    fontSize: 24px
-    fontWeight: 700
+    fontFamily: Yatra One
+    fontSize: 28px
+    fontWeight: 400
   title:
-    fontFamily: Anek Devanagari
-    fontSize: 18px
-    fontWeight: 600
+    fontFamily: Yatra One
+    fontSize: 21px
+    fontWeight: 400
   body:
     fontFamily: Anek Devanagari
-    fontSize: 15px
+    fontSize: 16px
     lineHeight: 1.4
   small:
     fontFamily: Anek Devanagari
@@ -58,8 +63,11 @@ components:
 
 ## Overview
 
-The order slip at the pass. The app looks like the place it runs in: a steel counter, black
-kadappa stone at night, and paper slips. Read it at arm's length, with one hand busy.
+Khun cloth and paper slips. The frame of the app is khun, the small-patterned wine-red cloth of a
+Maharashtrian blouse, finished with a narali kaath: the gold temple-tooth border of a nauvari sari.
+In front of it lies the work, on plain white. Read it at arm's length, with one hand busy.
+
+The cloth is the loud part. Everything a person reads or taps stays quiet.
 
 The slip is the one thing only this product has. It is white paper with a torn lower edge, and
 it appears only where there is a bill: the running order, the kitchen ticket, the customer's
@@ -68,30 +76,39 @@ bill and the sign-in page. Never use it for an ordinary panel.
 ## Colors
 
 - **Neutrals are fixed.** They live in `src/styles.css` and do not follow the accent.
-- **Signal** is the pigment each person picks (Sky, Violet, Coral, Amber). It means "act here",
-  "selected" or "today". Use `--primary-ink` when it has to be text; `--primary` is only a fill.
+- **Cloth** (`--wall`, with `--khun` woven over it) is the rail, the header and the sign-in page. Its
+  colour also marks where you are (`--here`): the open table, the chosen category, the chosen view.
+  Inside the cloth the ordinary text tokens turn light, so parts placed there need no colours of their own.
+- **Zari** is gold thread. It appears in the border of the cloth and nowhere else.
+- **Signal** is the pigment each person picks (Sky, Violet, Coral, Amber). It means "act here" or
+  "today", never "selected". On cloth use `--on-wall`. Elsewhere use `--primary-ink` when it has to be text; `--primary` is only a fill.
 - **Green** is money settled or taken off the bill. The Settle button is the only large green.
 - **Red** destroys or reports a failure.
 - In a chart one mark carries the signal and the rest use `--bar`. Leave out the hours with no bills.
 
 ## Typography
 
-One family, Anek Devanagari, drawn for Marathi and English together, so a mixed bill reads as
-one voice. Its width axis does the work of a second typeface: narrow (88%) for table names and
-big figures, wide (118%) for the wordmark, normal everywhere else.
+**Yatra One** is for what is found at a glance: the wordmark, table names, headings, the day's figure.
+It is drawn after the hand-painted signs of the Mumbai local trains. **Anek Devanagari** is for what is
+read or added up: dishes, prices, totals, columns, buttons, fields. Both draw Marathi and English.
+
+- Yatra One has one weight. Never set it bold, and never use it under 19px or for a column of figures.
+- Its Marathi table is faulty: under `lang="mr"` it stops joining letters (ऑर्डर, कर्मचारी). The rule
+  that sets the font also asks for its Hindi table, which is sound. Add new headings to that rule in
+  `styles.css` rather than setting `font-family` elsewhere.
 
 - Nothing on screen is smaller than 12px. Inputs are 16px on phones so iOS does not zoom.
 - Sentence case. No italics, no tracked capitals.
 - Amounts go through `inr()`, so they are always written ₹1,735.
-- The files are in `src/fonts`. The rupee sign has its own, so English screens skip the
-  Devanagari file. Devanagari has no width axis.
-- The font sits .16em high in its box. `styles.css` corrects that under "Optical centring";
-  give new controls the same treatment.
+- The files are in `src/fonts`. The rupee sign has its own in both families, so English screens skip the
+  Devanagari file. Anek's Latin has a width axis; its Devanagari does not.
+- Anek sits .16em high in its box. `styles.css` corrects that under "Optical centring";
+  give new controls in Anek the same treatment. Yatra One needs none.
 
 ## Layout
 
 - **Phone:** one column. The order opens inside its own card. The bottom bar holds the tabs.
-- **From 1024px:** a 224px rail, then tables on the left and the open order on the right.
+- **From 1024px:** a 240px rail, then tables on the left and the open order on the right.
 - **From 1240px:** the open order splits into menu and slip; history becomes one line per bill.
 - The table name is the largest text on an order card. Staff look for tables, not names. Beside it,
   a chef's hat and "5 new" say what the kitchen has not had, in the words of the KOT button.
@@ -101,8 +118,16 @@ big figures, wide (118%) for the wordmark, normal everywhere else.
 
 ## Elevation and depth
 
-Panels are flat. Only paper, dialogs and the bottom bar cast a shadow. Blur is kept for the
-header on phones and the bottom bar, because lists scroll beneath them.
+Panels are flat. Only paper, dialogs and the bottom bar cast a shadow. The ground carries a faint
+ghost of the weave with light from above. Blur is kept for the bottom bar, because lists scroll beneath it.
+
+## Motion
+
+- One entrance: when the app opens, the tables are laid out in order (`.boot`, about a second). It does
+  not replay on later visits to the tab, so a fast tap always lands.
+- On the sign-in page the bill feeds out of the printer once. In Manager the seven days rise once.
+- A count nods when it changes (`Qty`), up for more and down for less.
+- Nothing loops. All of it is off when the device asks for reduced motion.
 
 ## Shapes
 
@@ -119,8 +144,8 @@ Slips 3px, controls 8px, panels 10px, dialogs 16px.
   stays white in the dark theme.
 - `.led` is a ledger row, shared by History and Customers. In History, `.led-day` heads each day
   with its bills and total, counted over the whole filtered list and not only the page shown.
-- `.mi-pick.in` is a dish on this order. Only those rows carry the signal; the other `+` buttons
-  stay plain.
+- `.mi-pick.in` is a dish on this order. Only those rows are tinted (`--here-tint`); every `+`
+  button stays plain.
 
 **Questions and messages** come from `dialogs.js`: `ask`, `askFor`, `say`, `oops`. Never
 `alert`, `confirm` or `prompt`. The title is the question with the thing in it ("Settle Table 4
@@ -144,6 +169,7 @@ Anything sticky needs `body` to stay `overflow-x:clip`; `hidden` switches it off
 - Do write an empty state that says what will appear and what makes it appear.
 - Do add Marathi to the `MR` dictionary for every new string.
 - Don't tint grounds or text with the accent, and don't add gradients or glows to controls.
+- Don't put the weave or the gold border on panels, dialogs or buttons. The cloth is the frame.
 - Don't join facts with middle dots. Use a comma, or give them their own columns.
 - Don't change `buildBillHTML`, `printKOT` or the exports for looks. Customers and the kitchen
   already know those papers.

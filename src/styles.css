@@ -1,14 +1,13 @@
 /* ============================================================================
    Gavthan — design system. The contract is DESIGN.md; read it before adding here.
 
-   Ground  steel, like the pass counter. Flat, neutral, never tinted by the accent.
+   Cloth   khun, the woven wine-red cloth of a Maharashtrian blouse, with a zari border.
+           The rail, the header, the sign-in page. Wine also marks where you are.
    Accent  one of four pigments (Sky, Violet, Coral, Amber), set by app.js. It means
-           "act here" or "selected", nothing else.
+           "act here", nothing else.
+   Zari    gold thread. Only in the woven border.
    Green   money settled. Red destroys.
    Slip    the paper order slip with a torn edge. Only where a bill is shown.
-
-   avoid-ai-design-ignore-file: SD2
-   (dark theme: the accent is whichever pigment was picked)
    ========================================================================== */
 
 /* ── Type ───────────────────────────────────────────────────────────────── */
@@ -19,21 +18,38 @@
 @font-face{font-family:'Anek Devanagari';src:url(./fonts/anek-devanagari.woff2) format('woff2');font-weight:400 700;font-stretch:88% 118%;font-display:swap;
   unicode-range:U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF}
 @font-face{font-family:'Anek Devanagari';src:url(./fonts/anek-rupee.woff2) format('woff2');font-weight:400 800;font-stretch:88% 118%;font-display:swap;unicode-range:U+20B9}
+/* Headings, table names and the name of the place. Yatra One is drawn after the hand-painted
+   signs of the Mumbai local trains, in both scripts. One weight. ₹ has its own small file. */
+@font-face{font-family:'Yatra One';src:url(./fonts/yatra-latin.woff2) format('woff2');font-weight:400;font-display:swap;
+  unicode-range:U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02BC,U+02C6,U+02DA,U+02DC,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+20AC,U+2122,U+2212}
+@font-face{font-family:'Yatra One';src:url(./fonts/yatra-devanagari.woff2) format('woff2');font-weight:400;font-display:swap;
+  unicode-range:U+0901-0972,U+200C-200D,U+25CC}
+@font-face{font-family:'Yatra One';src:url(./fonts/yatra-rupee.woff2) format('woff2');font-weight:400;font-display:swap;unicode-range:U+20B9}
 /* The single अ on the language switch. */
 @font-face{font-family:'Anek A';src:url(./fonts/anek-rupee.woff2) format('woff2');font-weight:400 800;font-display:swap;unicode-range:U+0905}
 
 
 :root{
-  --bg:#e8ebe9;
+  --bg:#ece5e9;
   --surface:#ffffff;
-  --surface-2:#f1f4f2;
-  --surface-3:#dfe5e1;
-  --border:#d6ddd8;
-  --border-strong:#aab5ae;
+  --surface-2:#f7f2f5;
+  --surface-3:#e8dde3;
+  --border:#e0d4db;
+  --border-strong:#b49fab;
 
-  --text:#17201b;
-  --text-2:#4b5850;
-  --text-3:#5f6c64;
+  --text:#2a0e1c;
+  --text-2:#604653;
+  --text-3:#745b68;
+
+  /* Khun cloth, and the gold thread in its border */
+  --wall:#4a0f2e;
+  --wall-2:#611a3f;
+  --wall-ink:#fdf1f6;
+  --wall-ink-2:#dfbccb;
+  --zari:#dba33a;
+  --here:var(--wall);          /* the chosen table, tab, category */
+  --here-tint:rgba(176,28,100,.09);
+  --on-wall:#ffb224;           /* the accent as text on cloth; app.js keeps it legible */
 
   /* Overwritten at startup by the OKLCH engine in app.js */
   --primary:#f59e0b;
@@ -54,56 +70,59 @@
 
   /* Paper. White in light, a lit grey in dark. */
   --slip:#ffffff;
-  --slip-rule:#b9c2bc;
-  --bar:#b7c2bb;
+  --slip-rule:#c6b4bd;
+  --bar:#cdb7c3;
 
   --radius:10px;
   --radius-sm:8px;
   --radius-lg:16px;
-  --shadow-sm:0 1px 2px rgba(23,32,27,.08);
-  --shadow:0 6px 18px rgba(23,32,27,.12);
-  --shadow-lg:0 20px 48px rgba(23,32,27,.24);
+  --shadow-sm:0 1px 2px rgba(58,12,36,.10);
+  --shadow:0 6px 18px rgba(58,12,36,.16);
+  --shadow-lg:0 20px 48px rgba(58,12,36,.30);
 
-  --hdr:rgba(255,255,255,.86);
-
-  /* One family for Marathi and English, so a mixed bill reads as one voice.
-     Its width axis does the work a second typeface would. */
+  /* Anek for everything read or added up, Yatra One for everything found at a glance.
+     Both draw Marathi and English with one hand, so a mixed line reads as one voice. */
   --font-ui:'Anek Devanagari','Noto Sans Devanagari','Kohinoor Devanagari','Segoe UI',system-ui,-apple-system,sans-serif;
-  --fs-1:12px; --fs-2:13px; --fs-3:15px; --fs-4:18px; --fs-5:24px; --fs-6:44px;
+  --font-sign:'Yatra One','Anek Devanagari','Noto Sans Devanagari',system-ui,sans-serif;
+  --fs-1:12px; --fs-2:14px; --fs-3:16px; --fs-4:21px; --fs-5:26px; --fs-6:48px;
 
-  --sidebar-w:224px;
-  --hdr-h:57px; /* phones */
+  --sidebar-w:240px;
+  --hdr-h:62px; /* phones */
   --content-max:1600px;
   color-scheme:light;
 }
 
-/* Dark: kadappa stone, the black slab most kitchens here cook on. */
+/* Dark: the same cloth by lamplight. */
 :root[data-theme="dark"]{
-  --bg:#101412;
-  --surface:#191f1c;
-  --surface-2:#212925;
-  --surface-3:#2d3732;
-  --border:#2d3732;
-  --border-strong:#53605a;
+  --bg:#150910;
+  --surface:#22141d;
+  --surface-2:#2c1b26;
+  --surface-3:#3c2734;
+  --border:#3c2734;
+  --border-strong:#725768;
 
-  --text:#edf2ef;
-  --text-2:#aebab3;
-  --text-3:#94a19a;
+  --text:#f8edf2;
+  --text-2:#cbb3bf;
+  --text-3:#ad939f;
+
+  --wall:#380922;
+  --wall-2:#561436;
+  --here:#6b1c46;
+  --here-tint:rgba(214,96,152,.13);
 
   --green:#6fd699;  --green-bg:#14291d;  --green-border:#265039;  --green-solid:#1d7a47;
   --red:#ff9a93;    --red-bg:#331b1a;    --red-border:#5e2f2c;
   --amber:#f2c35a;  --amber-bg:#2c240f;  --amber-border:#57471c;
   --blue:#93b7ff;   --blue-bg:#17223a;   --blue-border:#2c416b;
 
-  --slip:#262f2a;
-  --slip-rule:#5a6861;
-  --bar:#4d5a53;
+  --slip:#33212b;
+  --slip-rule:#765c6b;
+  --bar:#6a4f5e;
 
   --shadow-sm:0 1px 2px rgba(0,0,0,.4);
   --shadow:0 6px 18px rgba(0,0,0,.4);
   --shadow-lg:0 20px 48px rgba(0,0,0,.6);
 
-  --hdr:rgba(25,31,28,.86);
   color-scheme:dark;
 }
 
@@ -124,6 +143,39 @@ body{
   -moz-osx-font-smoothing:grayscale;
 }
 button{font-family:inherit}
+/* Lime wash with the ghost of the weave, lit from above. */
+body::before{
+  content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(120% 70% at 60% -10%,var(--wash),transparent 70%),var(--weave-ground);
+}
+:root{
+  --wash:rgba(255,255,255,.85);
+  --weave-ground:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M14 9l3 5-3 5-3-5zM0-5l3 5-3 5-3-5zM28-5l3 5-3 5-3-5zM0 23l3 5-3 5-3-5zM28 23l3 5-3 5-3-5z' fill='%234a0f2e' fill-opacity='.045'/%3E%3C/svg%3E");
+  /* Khun: rows of small woven diamonds with a stitch on each side. */
+  --khun:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cg fill='%23ff9cc8' fill-opacity='.10'%3E%3Cpath d='M14 8l4 6-4 6-4-6zM0-6l4 6-4 6-4-6zM28-6l4 6-4 6-4-6zM0 22l4 6-4 6-4-6zM28 22l4 6-4 6-4-6z'/%3E%3Cpath d='M6 13h2v2H6zM20 13h2v2h-2zM13 0h2v2h-2zM13 26h2v2h-2z'/%3E%3C/g%3E%3C/svg%3E");
+  /* Narali kaath, the temple-tooth border of a nauvari sari: teeth, then two gold lines. */
+  --kaath-x:conic-gradient(from 135deg at 50% 0,var(--zari) 90deg,#0000 0);
+  --kaath-y:conic-gradient(from 45deg at 0 50%,var(--zari) 90deg,#0000 0);
+  --zari-line:linear-gradient(var(--zari),var(--zari));
+}
+:root[data-theme="dark"]{
+  --wash:rgba(122,28,78,.34);
+  --weave-ground:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M14 9l3 5-3 5-3-5zM0-5l3 5-3 5-3-5zM28-5l3 5-3 5-3-5zM0 23l3 5-3 5-3-5zM28 23l3 5-3 5-3-5z' fill='%23ff9cc8' fill-opacity='.035'/%3E%3C/svg%3E");
+}
+/* On cloth the ordinary tokens turn light, so nothing inside needs its own colours. */
+.hdr,.login-aside,.login-logo{
+  --text:var(--wall-ink);--text-2:var(--wall-ink-2);--primary-ink:var(--on-wall);
+  --surface-2:rgba(255,255,255,.07);--surface-3:rgba(255,255,255,.12);--border:rgba(255,255,255,.16);
+  --red-bg:rgba(255,255,255,.12);--red:#ffb3ad;
+  color:var(--text);
+}
+/* Signs: anything found at a glance. */
+.logo,.login-logo,.ttl,.panel-h > span:first-child,.mhdr-t,.dlg-t,.tk-room,.op-head h2,.kot-room,.day-v,.led-day > span:first-child,.fs-t b,.stf-name,.login-sub,.lock-title,.appear-prev-v{
+  font-family:var(--font-sign);font-weight:400;font-stretch:100%;font-synthesis:none;
+  /* The font's own Marathi table is faulty: under lang="mr" it stops joining letters (ऑर्डर, कर्मचारी).
+     Its Hindi table is sound and draws the same script. */
+  font-language-override:"HIN ";-webkit-locale:"hi";
+}
 ::selection{background:var(--primary-tint-2)}
 *{scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent}
 *::-webkit-scrollbar{width:8px;height:8px}
@@ -136,18 +188,17 @@ button{font-family:inherit}
 .shell{display:contents}
 
 .hdr{
-  /* A backdrop-filter makes this the containing block for position:fixed children, so
-     nothing pinned to the screen may live in here (the bottom tab bar is a sibling). */
-  background:var(--hdr);
-  /* avoid-ai-design-ignore: K3 — lists scroll under this bar */
-  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
-  border-bottom:1px solid var(--border);
-  padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));
+  /* The hem of the cloth. Nothing pinned to the screen may live in here (the bottom tab bar is a sibling). */
+  background:
+    var(--zari-line) 0 100%/100% 2px no-repeat,
+    var(--kaath-x) 0 calc(100% - 4px)/12px 7px repeat-x,
+    var(--khun),var(--wall);
+  padding:6px 12px 16px;padding-top:max(6px,env(safe-area-inset-top));
   display:flex;align-items:center;justify-content:space-between;gap:12px;
   position:sticky;top:0;z-index:50;
 }
-.logo,.login-logo{font-weight:700;font-stretch:118%;line-height:1.15}
-.logo{font-size:20px}
+.logo,.login-logo{line-height:1.15}
+.logo{font-size:25px}
 .logo em,.login-logo em{font-style:normal;color:var(--text)}
 .nav{display:none}
 .nb{
@@ -158,7 +209,7 @@ button{font-family:inherit}
 }
 .nb-ic{display:inline-flex}
 .nb:hover:not(.on){background:var(--surface-2);color:var(--text)}
-.nb.on{background:var(--primary-tint-2);color:var(--text);font-weight:600}
+.nb.on{background:var(--surface-3);color:var(--text);font-weight:600}
 .nb.on .nb-ic{color:var(--primary-ink)}
 
 .hdr-side{display:flex;align-items:center;gap:8px;min-width:0}
@@ -176,7 +227,7 @@ button{font-family:inherit}
 }
 .theme-toggle:hover{background:var(--surface-3);color:var(--text)}
 .side-signout:hover{background:var(--red-bg);color:var(--red)}
-.side-signout .so-tx{display:none}
+.so-tx{display:none}
 .note{padding:8px 12px;font-size:var(--fs-2);font-weight:600;text-align:center}
 .note.off{position:sticky;top:0;z-index:51;background:var(--red);color:var(--surface)}
 .note.idle{background:var(--primary);color:var(--on-primary)}
@@ -186,7 +237,7 @@ button{font-family:inherit}
 
 /* ── Panels and rows ────────────────────────────────────────────────────── */
 .card,.panel{background:var(--surface);border-radius:var(--radius);padding:16px;margin-bottom:12px}
-.ttl,.panel-h{font-size:var(--fs-4);font-weight:600;line-height:1.25}
+.ttl,.panel-h{font-size:var(--fs-4);line-height:1.25}
 .ttl{margin-bottom:8px}
 .panel-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
 .panel-h .muted{font-size:var(--fs-2);font-weight:400}
@@ -271,7 +322,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
   transition:background-color .15s,color .15s;touch-action:manipulation;
 }
 .seg-b:hover:not(.on){color:var(--text)}
-.seg-b.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm)}
+.seg-b.on{background:var(--here);color:var(--wall-ink)}
 .set-seg{margin-bottom:12px}
 /* Phones: one row that slides sideways and stays under the header while the dishes scroll.
    The fade says there is more. */
@@ -288,7 +339,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
   transition:background-color .15s,color .15s;touch-action:manipulation;
 }
 .cats button:hover{background:var(--surface-2);color:var(--text)}
-.cats button.on{background:var(--primary-tint-2);border-color:var(--primary);color:var(--text);font-weight:600}
+.cats button.on{background:var(--here);color:var(--wall-ink);font-weight:600}
 
 /* ── The slip ───────────────────────────────────────────────────────────── */
 /* Torn off the pad: straight sides, saw-tooth bottom. The mask cuts the edge, so the
@@ -317,28 +368,30 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
   display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;padding:14px 16px 10px;
   background:none;border:none;border-radius:var(--radius);color:var(--text);text-align:left;cursor:pointer;
   -webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:background-color .15s;
+  grid-template-rows:minmax(34px,auto) auto;   /* the same height with or without a count, so sending to the kitchen moves nothing */
 }
 .tk:hover{background:var(--surface-2)}
 /* The table is what a waiter looks for, so it is the biggest thing on the card. */
 .tk-room,.tk-amt{font-size:var(--fs-5);line-height:1.2}
-.tk-room{font-weight:700;font-stretch:88%;overflow-wrap:anywhere}
+.tk-room{font-size:28px;line-height:1.1;overflow-wrap:anywhere}
 .tk-amt{font-weight:600;text-align:right}
 /* Dishes the kitchen has not had, in the same words as the KOT button. */
-.tk-new{display:inline-flex;align-items:center;gap:4px;margin-left:10px;font-size:var(--fs-2);font-weight:600;font-stretch:100%;line-height:1;color:var(--primary-ink);white-space:nowrap}
+.tk-new{display:inline-flex;align-items:center;gap:4px;margin:-8px 0 -8px 10px;font-size:var(--fs-2);font-family:var(--font-ui);font-weight:600;line-height:1;color:var(--primary-ink);white-space:nowrap;position:relative;top:-.2em}
 .tk-new svg{transform:translateY(-.16em)}
 .tk-amt.none{font-size:var(--fs-2);font-weight:400;color:var(--text-2);align-self:center}
 .tk-who,.tk-when{font-size:var(--fs-2);color:var(--text-2)}
 .tk-who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tk-when{text-align:right;white-space:nowrap}
-.ccard.sel{box-shadow:0 0 0 2px var(--primary)}
-.ccard.sel .tk{background:var(--primary-tint)}
+/* The open table is cut from the same cloth as the rail. */
+.ccard.sel{box-shadow:0 0 0 2px var(--here)}
+.ccard.sel .tk{--text:var(--wall-ink);--text-2:var(--wall-ink-2);--primary-ink:var(--on-wall);--amber:var(--on-wall);color:var(--text);background:var(--khun),var(--here);border-radius:var(--radius) var(--radius) 0 0}
 .ccard .op{padding:4px 12px 16px}
 
 .op-pick,.op-bill{min-width:0}
 .op-pick{margin-bottom:16px}
 .op-pick > input{margin-bottom:8px}
 .op-head{display:flex;align-items:baseline;gap:12px;padding-bottom:16px;min-width:0}
-.op-head h2{font-size:32px;font-weight:700;font-stretch:88%;line-height:1.1}
+.op-head h2{font-size:42px;line-height:1.05}
 .op-head span{color:var(--text-2)}
 .mi-pick{
   display:flex;align-items:center;gap:12px;min-height:56px;margin:0 -4px;padding:8px;
@@ -347,21 +400,20 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
 .mi-pick:last-child{border-bottom:none}
 .mi-pick:hover{background:var(--surface-2)}
 /* The dishes on this order are the marked ones, so the rest stay plain. */
-.mi-pick.in{background:var(--primary-tint)}
+.mi-pick.in{background:var(--here-tint)}
 .mi-name{flex:1;min-width:0;font-weight:500;overflow-wrap:anywhere}
 .mi-pick.in .mi-name{font-weight:700}
 .mi-price{color:var(--text-2)}
-.mi-pick.in .qb-add{background:var(--primary-tint-2);border-color:var(--primary)}
 .mi-pick .qb-add:hover{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
 .ord{flex:1;min-width:0}
-.ord-n{overflow-wrap:anywhere;font-weight:500;line-height:1.25}
+.ord-n{font-size:15px;overflow-wrap:anywhere;font-weight:500;line-height:1.25}
 .ord-t{font-size:var(--fs-1);color:var(--text-2)}
 .ord-a{min-width:56px;text-align:right;font-weight:600}
 .op-adj{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
 .op-why{display:block;margin-top:12px}
 .kot-new{margin-left:6px;font-size:var(--fs-1);font-weight:600;color:var(--primary-ink);white-space:nowrap}
 .kot-seg{margin-bottom:16px}
-.kot-room{font-size:32px;font-weight:700;font-stretch:88%;line-height:1.1}
+.kot-room{font-size:38px;line-height:1.1}
 .kot-when{border-bottom:1px dashed var(--slip-rule);padding-bottom:8px}
 .kot-li{padding:8px 0;border-bottom:1px dashed var(--slip-rule)}
 .kot-n{display:flex;justify-content:space-between;gap:12px;font-size:var(--fs-4);font-weight:600}
@@ -388,7 +440,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
   display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:12px 0;border-bottom:1px solid var(--border);
   grid-template-areas:"who amt" "ref act" "what act";
 }
-.led-day{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:24px 0 6px;border-bottom:1px solid var(--border-strong);font-size:var(--fs-3);font-weight:600}
+.led-day{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:24px 0 6px;border-bottom:1px solid var(--border-strong);font-size:19px}
 .led-sum + .led-day{padding-top:16px}
 .led-day span + span{font-size:var(--fs-2);font-weight:400;color:var(--text-2)}
 .led-who{grid-area:who;font-weight:600;overflow-wrap:anywhere}
@@ -420,9 +472,9 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
 .dh:active{cursor:grabbing}
 .sort-ghost{opacity:.4;background:var(--primary-tint)!important}
 .cat-row{display:flex;align-items:center;gap:8px;min-height:48px;border-radius:var(--radius-sm);cursor:pointer}
-.cat-row:hover{background:var(--surface-2)}
-.cat-row.on{background:var(--primary-tint-2)}
-.cat-row.on .cat-n{font-weight:700}
+.cat-row:not(.on):hover{background:var(--surface-2)}
+.cat-row.on{--text:var(--wall-ink);--text-2:var(--wall-ink-2);--text-3:var(--wall-ink-2);--surface-3:rgba(255,255,255,.14);--red-bg:rgba(255,255,255,.14);--red:#ffb3ad;color:var(--text);background:var(--here)}
+.cat-row.on .cat-n{font-weight:600}
 .cat-n{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}
 .cat-c{font-size:var(--fs-2);color:var(--text-2);white-space:nowrap}
 .menu-li{display:flex;align-items:center;gap:8px;min-height:56px;border-bottom:1px solid var(--border)}
@@ -437,7 +489,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
 /* ── Manager ────────────────────────────────────────────────────────────── */
 .dash{display:grid;gap:12px}
 .dash .panel{margin:0}
-.day-v{font-size:56px;font-weight:700;font-stretch:88%;line-height:1.05;margin-top:4px}
+.day-v{font-size:64px;line-height:1.05;margin-top:4px}
 .day-s{color:var(--text-2)}
 .day-best{margin-top:24px}
 .day-best p{display:flex;justify-content:space-between;gap:12px;font-size:var(--fs-2);color:var(--text-2);margin-bottom:8px}
@@ -451,7 +503,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
 .bar-col{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;text-align:center}
 .bar-v{font-size:var(--fs-1);font-weight:600;margin-bottom:4px}
 .bar-track{flex:1;display:flex;flex-direction:column;justify-content:flex-end;min-height:0}
-.bar-fill{flex-shrink:0;background:var(--bar);border-radius:2px 2px 0 0;min-height:2px}
+.bar-fill{transform-origin:50% 100%;animation:grow .55s cubic-bezier(.2,.9,.25,1) backwards;animation-delay:calc(var(--i,0)*45ms);flex-shrink:0;background:var(--bar);border-radius:2px 2px 0 0;min-height:2px}
 .bar-x{font-size:var(--fs-1);color:var(--text-2);border-top:1px solid var(--border-strong);padding-top:8px}
 .bar-col.now .bar-fill{background:var(--primary)}
 .bar-col.now .bar-x{color:var(--text);font-weight:600}
@@ -484,8 +536,8 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
 .stf-row:hover{background:var(--surface-2)}
 .stf-row:focus-visible,.stf-act:focus-visible{outline-offset:-2px}
 .stf-who{flex:1;min-width:0;display:flex;flex-direction:column}
-.stf-name{font-weight:600;overflow-wrap:anywhere}
-.stf-you{font-weight:400;color:var(--text-2)}
+.stf-name{font-size:19px;line-height:1.25;overflow-wrap:anywhere}
+.stf-you{font-family:var(--font-ui);font-size:var(--fs-2);color:var(--text-2)}
 .stf-sub,.stf-when{font-size:var(--fs-2);color:var(--text-2)}
 .stf-when{white-space:nowrap}
 .stf-when.on{color:var(--green);font-weight:600}
@@ -507,7 +559,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
 /* ── Dialogs ────────────────────────────────────────────────────────────── */
 .ovl{
   position:fixed;inset:0;z-index:200;display:none;width:100%;height:100%;max-width:none;max-height:none;border:none;color:inherit;align-items:flex-end;justify-content:center;
-  padding:12px 0 0;background:rgba(12,17,14,.56);animation:ovl-in .16s ease;
+  padding:12px 0 0;background:rgba(34,5,20,.62);animation:ovl-in .16s ease;
 }
 /* <dialog>: shown only once open; the dark sheet is the element itself. */
 .ovl[open]{display:flex}
@@ -523,7 +575,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
   position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:12px 8px 12px 16px;background:var(--surface);border-bottom:1px solid var(--border);
 }
-.mhdr-t{font-size:var(--fs-4);font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.mhdr-t{font-size:var(--fs-4);line-height:1.25;overflow-wrap:anywhere}
 .mbody{padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
 .share{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--border)}
@@ -552,30 +604,37 @@ select{appearance:none;-webkit-appearance:none;padding-right:32px;
 .appear-prev{background:var(--bg);border-radius:var(--radius);padding:12px}
 .appear-prev-card{background:var(--surface);border-radius:var(--radius-sm);padding:16px}
 .appear-prev-top{display:flex;justify-content:space-between;gap:8px;font-size:var(--fs-2);color:var(--text-2)}
-.appear-prev-v{font-size:32px;font-weight:700;font-stretch:88%;line-height:1.2}
+.appear-prev-v{font-size:36px;line-height:1.2}
 .appear-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:16px 0}
 .appear-row-v{font-weight:600}
 theme-switch,lang-switch,color-pipette{--ring-color:rgba(var(--primary-ink-rgb),.6)}
 color-pipette{margin-top:4px;margin-bottom:8px}
-lang-switch{--lg-ink:var(--text);--lg-fill:rgba(120,120,128,.14);--lg-edge:rgba(0,0,0,.07)}
-:root[data-theme="dark"] lang-switch{
+/* Always on cloth, so always the dark glass. */
+lang-switch{
+  --lg-ink:var(--wall-ink);
   --lg-fill:rgba(255,255,255,.08);--lg-rim:rgba(255,255,255,.22);--lg-edge:rgba(255,255,255,.10);
   --lg-thumb:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.16));
 }
 
 /* ── Signed out ─────────────────────────────────────────────────────────── */
-.login-wrap{position:relative;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:72px 16px 24px}
+.login-wrap{position:relative;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding:0 16px 24px}
 .login-appear-btn{
   position:fixed;top:max(12px,env(safe-area-inset-top));right:12px;z-index:20;
   display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;
-  background:none;border:none;border-radius:var(--radius-sm);color:var(--text-2);font-size:var(--fs-2);font-weight:500;cursor:pointer;
+  background:none;border:none;border-radius:var(--radius-sm);color:var(--wall-ink);font-size:var(--fs-2);font-weight:500;cursor:pointer;
 }
-.login-appear-btn:hover{background:var(--surface-3);color:var(--text)}
+.login-appear-btn:hover{background:rgba(255,255,255,.14)}
 .login-stage{display:grid;width:100%;max-width:400px}
 .login-aside{display:none}
-.login-box{width:100%;max-width:400px;background:var(--surface);border-radius:var(--radius-lg);padding:24px}
-.login-logo{font-size:36px}
-.login-sub{color:var(--text-2);margin-bottom:24px}
+.login-box{width:100%;max-width:400px}
+/* The name of the place, painted on the cloth. Full width, whatever holds it. */
+.login-logo{
+  display:flex;flex-direction:column;justify-content:flex-end;margin:0 calc(50% - 50vw) 24px;padding:max(72px,env(safe-area-inset-top)) calc(50vw - 50%) 30px;
+  background:var(--zari-line) 0 100%/100% 3px no-repeat,var(--kaath-x) 0 calc(100% - 6px)/16px 10px repeat-x,var(--khun),var(--wall);
+}
+.login-mr{font-size:72px;line-height:1.05}
+.login-logo em{font-size:24px;font-style:normal;color:var(--text-2)}
+.login-sub{font-size:24px;line-height:1.2;margin-bottom:20px;text-wrap:balance}
 .fld{margin-bottom:16px}
 .fld label{display:block;font-size:var(--fs-2);color:var(--text-2);margin-bottom:4px}
 .login-box .btn-a{width:100%;min-height:48px}
@@ -598,7 +657,7 @@ lang-switch{--lg-ink:var(--text);--lg-fill:rgba(120,120,128,.14);--lg-edge:rgba(
 .login-receipt .rc-tot{display:flex;justify-content:space-between;font-size:32px;font-weight:700;line-height:1.1}
 .login-receipt .rc-foot{color:var(--text-2);font-size:var(--fs-3);margin-top:16px}
 .lock-ic{color:var(--red);margin-bottom:8px}
-.lock-title{font-size:var(--fs-4);font-weight:600}
+.lock-title{font-size:var(--fs-4)}
 .lock-msg{color:var(--text-2);margin:4px 0 16px}
 .lock-timer{font-size:var(--fs-6);font-weight:700;font-stretch:88%;line-height:1.1}
 .lock-timer-lbl{font-size:var(--fs-2);color:var(--text-2)}
@@ -644,7 +703,7 @@ lang-switch{--lg-ink:var(--text);--lg-fill:rgba(120,120,128,.14);--lg-edge:rgba(
 
 /* Questions (dialogs.js): one decision, so narrower than a window. */
 .dlg{max-width:420px;padding:20px 16px calc(16px + env(safe-area-inset-bottom))}
-.dlg-t{font-size:var(--fs-4);font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.dlg-t{font-size:var(--fs-4);line-height:1.3;overflow-wrap:anywhere}
 .dlg-b{margin-top:8px;color:var(--text-2);white-space:pre-line;overflow-wrap:anywhere}
 .dlg-f{display:block;margin-top:16px}
 .dlg .two .btn{min-height:48px}
@@ -692,18 +751,20 @@ kbd{display:inline-block;min-width:24px;margin-left:12px;padding:3px 6px 0;borde
 /* Anek leaves room below the line for Devanagari, so a line of it sits .16em above the
    middle of its box. Controls get that back as padding and lift their icons to match;
    text that shares a row with icon buttons is moved down instead. */
-.btn,.nb,.seg-b,.cats button,input,select,.side-signout,.login-appear-btn{padding-top:calc(var(--py,4px) + .32em);padding-bottom:var(--py,4px)}
-.btn svg,.nb svg,.cats button svg,.side-signout svg,.login-appear-btn svg{transform:translateY(-.16em)}
+.btn,.nb,.seg-b,.cats button,input,select,.theme-toggle,.side-signout,.login-appear-btn{padding-top:calc(var(--py,4px) + .32em);padding-bottom:var(--py,4px)}
+.btn svg,.nb svg,.cats button svg,.theme-toggle svg,.side-signout svg,.login-appear-btn svg{transform:translateY(-.16em)}
 .btn.stf-add{padding:0}
 .qb{padding-top:.32em}
 .rank-name svg{transform:translateY(-.16em)}
 .btn.stf-add svg{transform:none}
 .cat-n,.cat-c,.menu-name,.menu-p,.mi-name,.mi-price,.qty,.ord,.ord-a,.side-lbl,.acct-name,.badge-admin,.badge-user,
-.mhdr-t,.led-amt,.stf-act span,.stf-who,.stf-when,.rank-name,.rank-val,.ttl,.panel-h{position:relative;top:.16em}
+.mhdr-t,.led-amt,.stf-act span,.stf-when,.rank-name,.rank-val,.panel-h .muted{position:relative;top:.16em}
 
 /* Narrow phones: the dish gets its own line, or its name breaks in the middle of a word. */
 @media (max-width:359px){
   .acct-name{display:none}
+  .tk-room{font-size:23px}
+  .tk-new{margin-left:7px}
   .mi-pick.in .mi-price{display:none} /* the slip has it */
   .cur-order .li{flex-wrap:wrap}
   .cur-order .ord{flex:1 0 100%}
@@ -721,15 +782,22 @@ kbd{display:inline-block;min-width:24px;margin-left:12px;padding:3px 6px 0;borde
   .mbody{padding:24px}
   .mhdr{padding-left:24px}
   .filters{grid-template-columns:240px minmax(0,1fr)}
-  .login-box{padding:32px}
 }
 @media (min-width:960px){
-  .login-stage{grid-template-columns:360px 400px;gap:72px;max-width:none;width:auto;align-items:center}
-  .login-aside{display:block}
-  /* The paper is the only object, so the form lies on the counter beside it. */
-  .login-box{background:none;padding:0}
-  .login-sub{font-size:28px;font-weight:600;line-height:1.2;color:var(--text);text-wrap:balance}
-  .login-logo{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .login-stage{grid-template-columns:minmax(0,11fr) minmax(0,9fr);max-width:none;min-height:100vh;min-height:100dvh;align-items:center;justify-items:center}
+  .login-wrap:has(.login-stage){padding:0}
+  .login-wrap:has(.login-stage) .login-appear-btn{color:var(--text-2)}
+  .login-wrap:has(.login-stage) .login-appear-btn:hover{background:var(--surface-3)}
+  /* A length of cloth with the bill coming off the printer in front of it. */
+  .login-aside{
+    align-self:stretch;justify-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:40px 56px;overflow:hidden;
+    background:var(--zari-line) 100% 0/4px 100% no-repeat,var(--kaath-y) calc(100% - 8px) 0/14px 22px repeat-y,var(--khun),var(--wall);
+  }
+  .login-aside .login-mr{font-size:clamp(88px,10.5vw,152px);line-height:1}
+  .login-feed{width:min(392px,100%);padding:0 16px 28px;overflow:hidden;border-top:6px solid #1f0413;border-radius:3px}
+  .login-receipt{animation:feed 1.15s steps(22) .25s backwards}
+  .login-stage .login-sub{font-size:34px;margin-bottom:28px}
+  .login-stage .login-logo{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%)}
 }
 
 /* ── Desktop: rail on the left, content to the right ────────────────────── */
@@ -737,12 +805,14 @@ kbd{display:inline-block;min-width:24px;margin-left:12px;padding:3px 6px 0;borde
   .wrap{display:block}
   .shell{display:grid;grid-template-columns:var(--sidebar-w) minmax(0,1fr);max-width:var(--content-max);margin-inline:auto}
   .hdr{
-    flex-direction:column;align-items:stretch;justify-content:flex-start;gap:24px;
-    height:100vh;height:100dvh;padding:24px 12px 12px;overflow-y:auto;
-    background:var(--surface);border-bottom:none;border-right:1px solid var(--border);
-    -webkit-backdrop-filter:none;backdrop-filter:none;
+    flex-direction:column;align-items:stretch;justify-content:flex-start;gap:28px;
+    height:100vh;height:100dvh;padding:24px 26px 12px 12px;overflow-y:auto;scrollbar-width:none;
+    background:
+      var(--zari-line) 100% 0/3px 100% no-repeat,
+      var(--kaath-y) calc(100% - 6px) 0/10px 16px repeat-y,
+      var(--khun),var(--wall);
   }
-  .logo{font-size:28px;padding:0 12px}
+  .logo{font-size:38px;padding:0 12px}
   .nav{display:grid;gap:4px}
   .hdr-side{flex-direction:column;align-items:stretch;gap:0;margin-top:auto}
   .acct{padding:12px;border-bottom:1px solid var(--border);margin-bottom:8px}
@@ -751,24 +821,28 @@ kbd{display:inline-block;min-width:24px;margin-left:12px;padding:3px 6px 0;borde
   .side-tools{flex-direction:column;align-items:stretch;gap:0}
   .side-tool{justify-content:space-between;min-height:44px;padding:0 4px 0 12px}
   .side-lbl{display:inline;order:-1;color:var(--text-2)}
-  .side-signout{width:100%;height:44px;justify-content:space-between;padding:0 14px 0 12px;font-size:var(--fs-3);font-weight:400}
-  .side-signout .so-tx{display:inline;order:-1}
+  .theme-toggle,.side-signout{width:100%;height:44px;justify-content:space-between;padding:0 14px 0 12px;font-size:var(--fs-3);font-weight:400}
+  .so-tx{display:inline;order:-1}
   .lbar{display:none}
+  .hdr::-webkit-scrollbar{display:none}
   .toasts{left:calc(var(--sidebar-w) + 32px);right:32px;top:auto;bottom:24px}
   .ccard.sel,.op-bill{scroll-margin-top:16px}
+  .ccard.sel .tk{border-radius:var(--radius)}
 
   .body{padding:24px 32px 48px}
   .body > div{max-width:none}
   .body > .set-seg{max-width:480px;margin:0 0 16px}
   .card,.panel,.metrics{padding:20px}
-  input,select{font-size:var(--fs-3);min-height:40px}
+  input,select{min-height:42px}
   .btn{min-height:40px}
   .btn.xs,.qb,.ib{min-height:36px;height:36px}
   .qb,.ib{width:36px}
 
   /* Orders */
   .tools .sortby{max-width:220px}
-  .floor{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:20px;align-items:start}
+  .tk-room{font-size:25px}
+  .tk-new{margin-left:8px}
+  .floor{display:grid;grid-template-columns:minmax(300px,336px) minmax(0,1fr);gap:20px;align-items:start}
   .floor-pane{position:sticky;top:24px;background:var(--surface);border-radius:var(--radius);padding:20px;max-height:calc(100dvh - 100px);overflow-y:auto}
   .cats-bar{position:static;margin:0 0 8px;padding:0}
   .cats{flex-wrap:wrap;padding:0;overflow:visible;-webkit-mask-image:none;mask-image:none}
@@ -779,7 +853,7 @@ kbd{display:inline-block;min-width:24px;margin-left:12px;padding:3px 6px 0;borde
   .fs-h{margin:32px 0 0;padding-bottom:8px;border-bottom:1px solid var(--border-strong)}
   .fs-list{columns:260px;column-gap:32px}
   .fs-t{break-inside:avoid;padding:16px 0 0}
-  .fs-t b{font-size:var(--fs-4);font-stretch:88%;font-weight:700}
+  .fs-t b{font-size:var(--fs-4)}
   .fs-t li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;color:var(--text-2)}
   .fs-t li span + span{color:var(--text);font-weight:600}
   .fs-done{display:flex;align-items:center;gap:8px;margin-top:32px;padding-top:16px;border-top:1px solid var(--border);color:var(--green)}
@@ -811,10 +885,15 @@ kbd{display:inline-block;min-width:24px;margin-left:12px;padding:3px 6px 0;borde
   .led.cu{grid-template-columns:minmax(200px,1fr) minmax(0,2fr) 110px;grid-template-areas:"who ref amt";min-height:48px}
 }
 
-@media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}
-}
+/* ── Motion ─────────────────────────────────────────────────────────────── */
+/* One entrance, on the first screen after opening the app: the tables are laid out in order.
+   Later visits to the tab are still, so a fast tap always lands. */
+@keyframes lay{from{opacity:0;transform:translateY(18px) rotate(-.6deg)}}
+@keyframes grow{from{transform:scaleY(0)}}
+@keyframes feed{from{transform:translateY(-101%)}}
+.boot .ccard{animation:lay .45s cubic-bezier(.2,.9,.25,1) backwards;animation-delay:calc(var(--i,0)*50ms)}
+.boot .floor-pane{animation:lay .5s cubic-bezier(.2,.9,.25,1) .12s backwards}
 
-/* Dark: the chosen segment is raised, so it has to be lighter than its track. */
-:root[data-theme="dark"] .seg{background:var(--surface-2)}
-:root[data-theme="dark"] .seg-b.on{background:#3d4943}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-delay:0s!important;animation-duration:.001ms!important;transition-duration:.001ms!important}
+}
