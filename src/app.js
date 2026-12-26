@@ -333,6 +333,8 @@ function setAccentVars(hex,opts){
   s.setProperty('--primary-700',p700);
   s.setProperty('--primary-ink',ink);
   s.setProperty('--primary-rgb',rgb);
+  // The accent as text on the wine cloth, which is dark in both themes.
+  s.setProperty('--on-wall',oklchHex(Math.max(0.80,L),Math.min(0.16,C),H));
   s.setProperty('--primary-ink-rgb',inkRgb);
   s.setProperty('--on-primary',opts.onColor||bestOnColor(primary));
   s.setProperty('--primary-tint','rgba('+rgb+','+(dark?'.16':'.10')+')');
@@ -341,7 +343,7 @@ function setAccentVars(hex,opts){
   // Neutrals are fixed in styles.css. The accent only marks actions and selection,
   // so switching pigment never repaints the room.
   var meta=document.querySelector('meta[name="theme-color"]');
-  if(meta)meta.setAttribute('content',getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||(dark?'#101412':'#e8ebe9'));
+  if(meta)meta.setAttribute('content',getComputedStyle(document.documentElement).getPropertyValue('--wall').trim()||(dark?'#380922':'#4a0f2e'));
 }
 
 function applyAccent(k){setAccentVars(accentHex(k));}
@@ -993,7 +995,7 @@ function SetupScreen(){
     +"-- next_bill_no() function, and the user-privilege guard. Do NOT disable RLS.";
   return h('div',{className:'login-wrap'},
     h('div',{className:'login-box',style:{maxWidth:440}},
-      h('div',{className:'login-logo'},h('em',null,'Gavthan')),
+      h('div',{className:'login-logo',translate:'no'},h('span',{className:'login-mr',lang:'mr'},'गावठाण'),h('em',null,'Gavthan')),
       h('div',{className:'login-sub'},'Supabase Setup Required'),
       h('div',{className:'setup-banner'},
         h('strong',null,'Step 1 — Create Supabase project:'),h('br',null),
@@ -1171,7 +1173,8 @@ function LoginScreen(){
   function loginReceipt(){
     var lines=[['पाणी बाटली १ Ltr','×6','₹120'],['चिकन 1 KG','×1','₹400'],['नाचणी पापड','×1','₹60'],['डिस्पोजेबल ग्लास','×5','₹25']];
     return h('aside',{className:'login-aside','aria-hidden':'true',translate:'no'},
-      h('div',{className:'login-receipt receipt slip'},h('div',{className:'cur-order'},
+      h('div',{className:'login-mr',lang:'mr'},'गावठाण'),
+      h('div',{className:'login-feed'},h('div',{className:'login-receipt receipt slip'},h('div',{className:'cur-order'},
         h('div',{className:'rc-name'},'Gavthan'),
         h('div',{className:'rc-meta'},'Table 4, 21 Nov, INV-00412'),
         h('hr',{className:'rc-rule'}),
@@ -1179,7 +1182,7 @@ function LoginScreen(){
         h('hr',{className:'rc-rule'}),
         h('div',{className:'rc-tot'},h('span',null,'Total'),h('span',null,'₹605')),
         h('div',{className:'rc-foot'},'Thank you for visiting Gavthan')
-      ))
+      )))
     );
   }
 
@@ -1189,7 +1192,7 @@ function LoginScreen(){
     h('div',{className:'login-stage'},
     loginReceipt(),
     h('div',{className:'login-box'},
-      h('div',{className:'login-logo'},h('em',null,'Gavthan')),
+      h('div',{className:'login-logo',translate:'no'},h('span',{className:'login-mr',lang:'mr'},'गावठाण'),h('em',null,'Gavthan')),
       h('div',{className:'login-sub'}, locked?t('Account temporarily locked'):t('Staff sign in for billing')),
       locked
         ? h('div',{className:'lock-card',role:'alert'},
@@ -1955,12 +1958,21 @@ function LiquidBar(props){
 }
 
 // ── ORDERS TAB ─────────────────────────────────────
+var laidOut=false;
 function OrdersTab(props){
   var active=props.active,menu=props.menu,cats=props.cats,selId=props.selId,setSelId=props.setSelId;
   var upsertItem=props.upsertItem,settle=props.settle,delCust=props.delCust,setBillId=props.setBillId,menuErr=props.menuErr||'',unsent=props.unsent;
   var _q=useState('');var q=_q[0];var setQ=_q[1];
   var onNew=props.onNew;
   var wide=useWide(1024);
+  // The tables are laid out one after another once, when the app opens.
+  var _boot=useState(!laidOut);var boot=_boot[0];
+  useEffect(function(){
+    if(!boot||!active.length)return;
+    laidOut=true;
+    var T=setTimeout(function(){_boot[1](false);},1200);
+    return function(){clearTimeout(T);};
+  },[boot,active.length>0]);
   var list=active.filter(function(c){return (c.name||'').toLowerCase().indexOf(q.toLowerCase())!==-1||(c.room||'').toLowerCase().indexOf(q.toLowerCase())!==-1;});
   var open=selId?active.find(function(c){return c.id===selId;}):null;
   // key=c.id → switching orders remounts the panel, resetting its local
@@ -1977,12 +1989,12 @@ function OrdersTab(props){
       onNew&&h('button',{className:'btn btn-a',onClick:onNew},btn('plus','New order')),
       h('input',{'data-search':'',type:'search','aria-label':t('Search customer / room…'),placeholder:t('Search customer / room…'),value:q,onChange:function(e){setQ(e.target.value);}})),
     active.length===0?h('div',{className:'empty card'},!props.ready?h('span',{className:'spin'}):t('No open tables. Tap New order when guests sit down.')):
-    h('div',{className:'floor'},
+    h('div',{className:'floor'+(boot?' boot':'')},
       h('div',null,
         list.length===0&&h('div',{className:'empty'},t('No matches.')),
-        list.map(function(c){
+        list.map(function(c,i){
           var on=c.id===selId,n=itemCount(c),k=unitsNew(c);
-          return h('div',{key:c.id,className:'ccard'+(on?' sel':'')},
+          return h('div',{key:c.id,className:'ccard'+(on?' sel':''),style:boot?{'--i':Math.min(i,10)}:null},
             h('button',{type:'button',className:'tk',translate:'no','aria-expanded':on,onClick:function(){setSelId(on?null:c.id);}},
               h('span',{className:'tk-room'},c.room,k>0&&h('span',{className:'tk-new',title:tf('{n} new for the kitchen',{n:k})},ic('chef',16),tf('{n} new',{n:k}))),
               n?h('span',{className:'tk-amt'},inr(finalTotal(c))):h('span',{className:'tk-amt none'},t('No items yet')),
@@ -2018,6 +2030,16 @@ function FloorSummary(props){
       active.some(function(c){return itemCount(c);})&&h('div',{className:'fs-done'},ic('check'),h('span',null,t('Every item on these tables has gone to the kitchen.'))));
 }
 
+// A count that nods when it changes: up for one more, down for one less.
+function Qty(props){
+  var ref=React.useRef(null),was=React.useRef(props.n);
+  useEffect(function(){
+    var d=props.n-was.current;was.current=props.n;
+    if(!d||!ref.current.animate||window.matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+    ref.current.animate([{transform:'translateY('+(d>0?'60%':'-60%')+')',opacity:0},{transform:'none',opacity:1}],{duration:180,easing:'cubic-bezier(.2,.9,.25,1)'});
+  },[props.n]);
+  return h('span',{ref:ref,className:'qty'},props.n);
+}
 var POPULAR='*popular';
 function OrderPanel(props){
   var cust=props.cust,menu=props.menu,cats=props.cats,upsertItem=props.upsertItem;
@@ -2140,7 +2162,7 @@ function OrderPanel(props){
           h('span',{className:'mi-name',translate:'no'},mi.name),
           h('span',{className:'mi-price'},inr(mi.price)),
           inO&&h('button',{type:'button',className:'qb','aria-label':t('Remove one')+': '+mi.name,onClick:function(e){e.stopPropagation();upsertItem(cust.id,mi.id,-1);}},'−'),
-          inO&&h('span',{className:'qty'},inO.qty),
+          inO&&h(Qty,{n:inO.qty}),
           h('button',{type:'button',className:'qb qb-add','aria-label':t('Add one')+': '+mi.name,onClick:function(e){e.stopPropagation();upsertItem(cust.id,mi.id,1);}},'+')
         );
       })),
@@ -2166,7 +2188,7 @@ function OrderPanel(props){
                   : timeOf(tms[0])+' to '+timeOf(tms[tms.length-1])+' ('+tms.length+'×)')
             ),
             h('button',{type:'button',className:'qb','aria-label':t('Remove one')+': '+it.name,onClick:function(){upsertItem(cust.id,it.id,-1);}},'−'),
-            h('span',{className:'qty'},it.qty),
+            h(Qty,{n:it.qty}),
             h('button',{type:'button',className:'qb','aria-label':t('Add one')+': '+it.name,onClick:function(){upsertItem(cust.id,it.id,1);}},'+'),
             h('span',{className:'ord-a'},inr(it.price*it.qty))
           );
@@ -3283,7 +3305,7 @@ function ManagerTab(props){
         return h('div',{key:x.key,className:'bar-col'+(idx===6?' now':''),title:plural(x.bills,'bill','bills')},
           h('div',{className:'bar-track'},
             h('div',{className:'bar-v'},x.rev?('₹'+(x.rev>=1000?(Math.round(x.rev/100)/10)+'k':Math.round(x.rev))):'0'),
-            h('div',{className:'bar-fill',style:{height:(x.rev/maxDay*84)+'%'}})),
+            h('div',{className:'bar-fill',style:{'--i':idx,height:(x.rev/maxDay*84)+'%'}})),
           h('div',{className:'bar-x'},t(idx===6?'Today':DOW[x.d.getDay()]))
         );
       }))
@@ -3611,7 +3633,7 @@ function ResetPasswordScreen(props){
   }
   return h('div',{className:'login-wrap'},
     h('div',{className:'login-box'},
-      h('div',{className:'login-logo'},h('em',null,'Gavthan')),
+      h('div',{className:'login-logo',translate:'no'},h('span',{className:'login-mr',lang:'mr'},'गावठाण'),h('em',null,'Gavthan')),
       h('div',{className:'login-sub'},t('Set a new password')),
       ok
         ? h('div',null,
@@ -3646,7 +3668,7 @@ var ErrorBoundaryClass=(function(){
     if(this.state.err){
       return h('div',{className:'login-wrap'},
         h('div',{className:'login-box',style:{maxWidth:420,textAlign:'center'}},
-          h('div',{className:'login-logo'},h('em',null,'Gavthan')),
+          h('div',{className:'login-logo',translate:'no'},h('span',{className:'login-mr',lang:'mr'},'गावठाण'),h('em',null,'Gavthan')),
           h('div',{className:'ttl',style:{marginTop:16}},t('This screen stopped working')),
           h('div',{className:'hint'},t('Saved orders are safe. Reload to carry on.')),
           h('button',{className:'btn btn-a',style:{width:'100%',justifyContent:'center'},onClick:function(){window.location.reload();}},t('Reload'))
